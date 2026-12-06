@@ -277,3 +277,34 @@ h2.sect{font-family:var(--display);font-size:22px;margin:8px 4px 0}
 .segleg .dot,.segleg .ln{margin-right:0}
 .segm .leaflet-container,#rmap.leaflet-container{background:var(--line)}
 textarea.locked{opacity:.55;pointer-events:none}
+/* Qué días puedes entrenar */
+.avail{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.avail .eyebrow{margin-bottom:2px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px}
+.day{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0}
+.day .dbtn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0 9px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--fg);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.day .d{font-size:12px;color:var(--muted);font-weight:600}
+.day .n{font-size:17px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.day .lv{display:flex;flex-direction:column-reverse;gap:2px;height:22px}
+.day .lv i,.dleg b i{width:16px;height:6px;border-radius:2px;background:var(--line)}
+.day.l1 .lv i:nth-child(-n+1),.day.l2 .lv i:nth-child(-n+2),.day.l3 .lv i:nth-child(-n+3),.dleg b.l1 i:nth-child(-n+1),.dleg b.l2 i:nth-child(-n+2),.dleg b.l3 i:nth-child(-n+3){background:var(--pine)}
+.day.l1 .dbtn,.day.l2 .dbtn,.day.l3 .dbtn{border-color:color-mix(in srgb,var(--pine) 60%,transparent);background:color-mix(in srgb,var(--pine) 10%,transparent)}
+.day.unset .dbtn{border-style:dashed}
+.day.off .dbtn{opacity:.55}.day.off .n{text-decoration:line-through;text-decoration-thickness:1.5px}
+.day.today .dbtn{box-shadow:0 0 0 2px var(--fg) inset}
+.day.past{opacity:.45}.day.past .dbtn{cursor:default}.day.past .ok{font-size:14px;height:22px;display:flex;align-items:center}
+.day .grp{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0 3px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;cursor:pointer;opacity:.6;min-height:30px}
+.day .grp span{font-size:8.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;visibility:hidden}
+.day .grp:disabled{opacity:.18;cursor:default}
+.day .grp.on{color:var(--sun);opacity:1;background:color-mix(in srgb,var(--sun) 14%,transparent)}
+.day .grp.on span{visibility:visible}
+.day.past .grp{min-height:30px}
+.dleg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px;color:var(--muted)}
+.dleg span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.dleg b{display:inline-flex;flex-direction:column-reverse;gap:1px}.dleg b i{width:10px;height:4px;border-radius:1px}
+#replan{margin-top:12px}
+.btn .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.wplan{margin-top:12px}.wplan ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wplan li{display:flex;gap:10px;align-items:flex-start}.wplan .wd{font-weight:700;min-width:38px;color:var(--muted);font-size:13px;padding-top:1px}
+.wplan .gtag{color:var(--sun);font-weight:600}

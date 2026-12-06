@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.7.9";
+const VERSION = "1.8.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -340,15 +340,16 @@ function importCard() {
 function saveCache() { store.set("coach-cache", { rides: S.rides, weeks: S.weeks, plan: S.plan, profile: S.profile, strength: S.strength }); }
 async function loadAll() {
   const uid = session.user.id;
-  const [p, r, w, pl, st] = await Promise.all([
+  const [p, r, w, pl, st, av] = await Promise.all([
     sb.from("profiles").select("*").eq("id", uid).maybeSingle(),
     sb.from("rides").select("id,date,title,status,metrics,climbs,insights,plan,intervals_url,feedback,analysis").order("date", { ascending: false }).limit(120),
     sb.from("weeks").select("*").order("week_start", { ascending: true }),
     sb.from("plans").select("data,updated_at").maybeSingle(),
     sb.from("strength_sessions").select("*").order("date", { ascending: false }).limit(120),
+    sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 14 * 864e5))),
   ]);
   if (p.error || r.error) throw p.error || r.error;
-  S.profile = p.data; S.rides = r.data || []; S.weeks = {}; (w.data || []).forEach(x => (S.weeks[x.week_start] = x)); S.plan = pl.data?.data || null; S.strength = st.data || [];
+  S.profile = p.data; S.rides = r.data || []; S.weeks = {}; (w.data || []).forEach(x => (S.weeks[x.week_start] = x)); S.plan = pl.data?.data || null; S.strength = st.data || []; S.avail = {}; (av?.data || []).forEach(x => (S.avail[x.week_start] = x));
   saveCache();
 }
 function subscribe() {
@@ -367,7 +368,7 @@ function subscribe() {
 async function callFn(action, body) {
   const { data } = await sb.auth.getSession();
   const tok = data.session?.access_token;
-  const base = ["community", "share", "admin", "seen"].includes(action) ? SUPA_URL + "/functions/v1/social" : FN;
+  const base = ["community", "share", "admin", "seen"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast"].includes(action) ? SUPA_URL + "/functions/v1/planner" : FN;
   const r = await fetch(`${base}?a=${action}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, apikey: SUPA_KEY }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: "red" }));
   return j;
@@ -408,6 +409,62 @@ function nextAdvice(w) {
 }
 
 /* ---------- Vistas ---------- */
+// ---------- Qué días puedes entrenar ----------
+const DL = ["L", "M", "X", "J", "V", "S", "D"], LVN = ["No puedo", "Corta · ≤1 h", "Media · 1,5–2 h", "Larga · 3 h+"];
+const GRP = '<svg viewBox="0 0 30 14" width="30" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g opacity=".45"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g><g opacity=".7" transform="translate(5.6 -1)"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g><g transform="translate(11.2 0)"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g></svg>';
+function daysHTML(w) {
+  const av = S.avail?.[w.key], days = av?.days || {}, td = iso(today());
+  const cells = DL.map((l, i) => {
+    const d = new Date(w.mon); d.setDate(d.getDate() + i); const k = iso(d), x = days[k] || {}, past = k < td;
+    if (past) { const rode = w.inW.some(r => r.date === k); return `<div class="day past"><div class="dbtn"><span class="d">${l}</span><span class="n">${d.getDate()}</span><span class="ok">${rode ? "✓" : "–"}</span></div><span class="grp"></span></div>`; }
+    const lv = x.lv, cls = lv == null ? "unset" : lv === 0 ? "off" : "l" + lv;
+    return `<div class="day ${cls} ${k === td ? "today" : ""}"><button class="dbtn" data-day="${k}" aria-label="${["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][i]} ${d.getDate()}: ${lv == null ? "sin indicar" : LVN[lv]}"><span class="d">${l}</span><span class="n">${d.getDate()}</span><span class="lv"><i></i><i></i><i></i></span></button><button class="grp ${x.g && lv > 0 ? "on" : ""}" data-grp="${k}" ${lv > 0 ? "" : "disabled"} aria-pressed="${!!(x.g && lv > 0)}" aria-label="Con la grupeta">${GRP}<span>Grupeta</span></button></div>`;
+  }).join("");
+  const dirty = av && (!av.planned_at || av.updated_at > av.planned_at) && Object.entries(days).some(([k, x]) => k >= td && x.lv > 0);
+  const plan = av?.plan?.dias?.filter(d => d.fecha >= td) || [];
+  return `<div class="avail"><p class="eyebrow">Qué días puedes entrenar</p><p class="muted small">Toca un día para cambiar cuánto tiempo tienes. Debajo, marca si sales con la grupeta.</p>
+    <div class="days">${cells}</div>
+    <div class="dleg"><span><b><i></i><i></i><i></i></b>No puedo</span><span><b class="l1"><i></i><i></i><i></i></b>Corta ≤1 h</span><span><b class="l2"><i></i><i></i><i></i></b>Media 1,5–2 h</span><span><b class="l3"><i></i><i></i><i></i></b>Larga 3 h+</span></div>
+    ${dirty ? `<button class="btn primary block" id="replan">Replanificar semana</button>` : ""}
+    ${plan.length && !dirty ? `<div class="wplan"><p class="eyebrow">Plan del coach</p>${av.plan.resumen ? `<p>${md(av.plan.resumen)}</p>` : ""}<ul>${plan.map(d => { const dd = pd(d.fecha); return `<li><span class="wd">${DL[(dd.getDay() + 6) % 7]} ${dd.getDate()}</span><span><b>${esc(d.tipo)}</b>${d.duracion ? ` · ${esc(d.duracion)}` : ""}${d.grupeta ? ` · <span class="gtag">grupeta</span>` : ""}${d.detalle ? `<br><span class="muted small">${esc(d.detalle)}</span>` : ""}</span></li>`; }).join("")}</ul></div>` : ""}
+  </div>`;
+}
+let availTimer = null;
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("#bcast"); if (!b) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "¿Seguro? Pulsa otra vez para enviar"; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Enviar aviso a todos"; } }, 5000); return; }
+  b.disabled = true; b.textContent = "Enviando…";
+  const res = await callFn("broadcast", { title: $("#bc-t").value.trim(), body: $("#bc-b").value.trim() });
+  b.disabled = false; delete b.dataset.sure; b.textContent = "Enviar aviso a todos";
+  toast(res.ok ? `Aviso enviado a ${res.sent} móvil${res.sent === 1 ? "" : "es"} (${res.people} persona${res.people === 1 ? "" : "s"})` : "No se ha podido enviar el aviso.");
+});
+async function saveAvail(key) {
+  const av = S.avail[key], uid = session.user.id, now = new Date().toISOString();
+  av.updated_at = now;
+  const q = av.exists ? sb.from("availability").update({ days: av.days, updated_at: now }).eq("user_id", uid).eq("week_start", key)
+    : sb.from("availability").insert({ user_id: uid, week_start: key, days: av.days, updated_at: now });
+  const { error } = await q; if (error) { toast("No se ha guardado. Revisa la conexión."); return; }
+  av.exists = true;
+}
+function changeDay(k, fn) {
+  const key = iso(monday(pd(k)));
+  S.avail ||= {}; const av = S.avail[key] ||= { week_start: key, days: {}, exists: false };
+  if (av.exists === undefined) av.exists = true;
+  const x = av.days[k] ||= {}; fn(x); av.updated_at = new Date().toISOString();
+  render(); clearTimeout(availTimer); availTimer = setTimeout(() => saveAvail(key), 500);
+}
+document.addEventListener("click", async e => {
+  const d = e.target.closest?.("[data-day]"), g = e.target.closest?.("[data-grp]"), rp = e.target.closest?.("#replan");
+  if (d) changeDay(d.dataset.day, x => { x.lv = x.lv == null ? 1 : x.lv === 3 ? 0 : x.lv + 1; if (!x.lv) x.g = false; });
+  else if (g && !g.disabled) changeDay(g.dataset.grp, x => { x.g = !x.g; });
+  else if (rp) {
+    clearTimeout(availTimer); const key = weekState().key; if (S.avail[key]) await saveAvail(key);
+    rp.disabled = true; rp.innerHTML = `<span class="spin"></span> El coach está planificando tu semana…`;
+    const res = await callFn("replan", { week_start: key, today: iso(today()) });
+    if (!res.ok) { rp.disabled = false; rp.textContent = "Replanificar semana"; toast(limitMsg(res, "pregunta") || (res.error === "red" ? "Sin conexión." : "No se ha podido planificar. Inténtalo en un rato.")); return; }
+    try { await loadAll(); } catch {} render(); toast("Semana replanificada");
+  }
+});
 function weekView() {
   const w = weekState(), t = w.t, adv = nextAdvice(w), coach = S.weeks[w.key]?.advice;
   const past = Object.keys(S.weeks).filter(k => k < w.key).sort().slice(-7).map(k => ({ k, load: S.weeks[k].load || 0 }));
@@ -427,6 +484,7 @@ function weekView() {
       <div class="check ${w.quality ? "done" : ""}"><span class="d">${w.quality ? "✓" : ""}</span>Calidad</div>
       <div class="check ${w.strW.length >= t.strength ? "done" : ""}"><span class="d">${w.strW.length >= t.strength ? "✓" : ""}</span>Fuerza${w.strW.length ? ` (${w.strW.length})` : ""}</div>
     </div>
+    ${daysHTML(w)}
   </section>
   ${askCard()}
   <section class="card"><h3>Qué toca</h3>
@@ -720,8 +778,13 @@ function ago(iso) {
 function adminView(a) {
   const b = a.budget, pct = Math.min(100, Math.round((b.spent / b.max) * 100));
   const n = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
+  const bc = `<section class="card"><h3>Avisar al grupo</h3><p class="muted small">Manda un aviso a todos los que tienen los avisos activados.</p>
+    <label for="bc-t">Título</label><input id="bc-t" maxlength="60" value="Nueva versión disponible">
+    <label for="bc-b">Texto</label><input id="bc-b" maxlength="180" placeholder="Abre la app para ver las novedades.">
+    <button class="btn primary block" id="bcast" style="margin-top:10px">Enviar aviso a todos</button></section>`;
   return `<header><h1>Uso del piloto</h1><p class="muted">${a.users.length} ciclistas dentro${a.pending_invites ? ` · ${a.pending_invites} invitación pendiente${a.pending_invites > 1 ? "s" : ""}` : ""}</p></header>
   <section class="card"><h3>Presupuesto de Claude este mes</h3><p><b style="font-size:28px;font-family:var(--display)">${b.spent.toFixed(2).replace(".", ",")} $</b> <span class="muted">de ${b.max} $</span></p><i class="pbar" style="margin:10px 0"><i style="width:${pct}%"></i></i><p class="muted small">${b.today} de ${b.day_max} llamadas en las últimas 24 h · estimado con precio conservador</p></section>
+  ${bc}
   ${a.users.map(u => `<section class="card member">
     <div class="mhead">${avatarHTML(u.name, u.avatar, 44)}<div style="min-width:0"><p class="t">${esc(u.name || "Sin nombre")}</p><p class="m">Última vez ${ago(u.last_seen)}</p></div></div>
     <p class="eyebrow" style="margin-top:14px">Últimos 7 días</p><div class="mgrid">${n(u.opens7, "aperturas")}${n(u.analyses7, "análisis")}${n(u.asks7, "preguntas")}${n(u.refresh7, "búsquedas")}</div>
