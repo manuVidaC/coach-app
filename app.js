@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.8.1";
+const VERSION = "1.8.2";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -838,8 +838,18 @@ function onContentClick(e) {
 function go(t) { tab = t; store.set("coach-tab", t); render(); $("#scroll").scrollTop = 0; }
 function openSheet(id) { if (location.hash !== "#" + id) history.pushState({ s: id, app: 1 }, "", "#" + id); renderSheet(); }
 // Cerrar la ficha: atrás si la abrimos nosotros; si la app arrancó en ella (desde un aviso), no hay página anterior y se vuelve a la pestaña.
-function sheetBack() { if (history.state?.app) history.back(); else { history.replaceState(null, "", location.pathname); renderSheet(); } }
-window.addEventListener("popstate", renderSheet);
+function sheetBack() { if (history.state?.app) { ownBack = true; history.back(); } else { history.replaceState(null, "", location.pathname); renderSheet(); } }
+// En el iPhone instalado, iOS ya tiene su propio gesto de volver desde el borde cuando hay página anterior.
+// Si además movemos la ficha con el dedo, se ven tres capas a la vez; así que ahí dejamos solo el de iOS,
+// y al volver con ese gesto la ficha se cierra sin animación (iOS ya ha hecho la suya).
+const nativeBack = () => isIOS && standalone && !!history.state?.app;
+let ownBack = false;
+window.addEventListener("popstate", () => {
+  const sh = $("#sheet");
+  if (ownBack || !sh || !isIOS) { ownBack = false; renderSheet(); return; }
+  sh.classList.add("drag"); renderSheet();
+  requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.remove("drag")));
+});
 function renderSheet() {
   const sh = $("#sheet"); if (!sh) return;
   const h = location.hash.slice(1);
@@ -941,7 +951,7 @@ function limitMsg(res, what) {
 }
 function edgeSwipe(sh) {
   let x0 = null, dx = 0;
-  sh.addEventListener("touchstart", e => { const x = e.touches[0].clientX; if (x < 28) { x0 = x; dx = 0; sh.classList.add("drag"); } }, { passive: true });
+  sh.addEventListener("touchstart", e => { if (nativeBack()) return; const x = e.touches[0].clientX; if (x < 28) { x0 = x; dx = 0; sh.classList.add("drag"); } }, { passive: true });
   sh.addEventListener("touchmove", e => { if (x0 === null) return; dx = Math.max(0, e.touches[0].clientX - x0); sh.style.transform = `translateX(${dx}px)`; }, { passive: true });
   sh.addEventListener("touchend", () => { if (x0 === null) return; x0 = null; sh.classList.remove("drag"); sh.style.transform = ""; if (dx > 90) sheetBack(); });
 }
