@@ -276,3 +276,4 @@ h2.sect{font-family:var(--display);font-size:22px;margin:8px 4px 0}
 .segleg>span{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .segleg .dot,.segleg .ln{margin-right:0}
 .segm .leaflet-container,#rmap.leaflet-container{background:var(--line)}
+textarea.locked{opacity:.55;pointer-events:none}

@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.7.8";
+const VERSION = "1.7.9";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -672,7 +672,7 @@ function wireShare() {
       if (!res.ok) { b.disabled = false; b.textContent = "Reintentar"; return; }
       toast("Guardado");
       await loadCommunity(true);
-      if (location.hash === "#compartir") history.back(); else if (tab === "grupeta") { $("#content").innerHTML = groupView(); wireGroup(); }
+      if (location.hash === "#compartir") sheetBack(); else if (tab === "grupeta") { $("#content").innerHTML = groupView(); wireGroup(); }
     }
   };
 }
@@ -746,7 +746,7 @@ function shell() {
   </div>`;
   $("#tabbar").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) { if (tab === b.dataset.tab) $("#scroll").scrollTo({ top: 0, behavior: "smooth" }); go(b.dataset.tab); } };
   $("#me").onclick = () => openSheet("ajustes");
-  $("#back").onclick = () => history.back();
+  $("#back").onclick = () => sheetBack();
   const sc = $("#scroll");
   sc.addEventListener("scroll", () => $("#topbar").classList.toggle("scrolled", sc.scrollTop > 30), { passive: true });
   $("#sscroll").addEventListener("scroll", () => {}, { passive: true });
@@ -767,7 +767,9 @@ function onContentClick(e) {
   const cn = e.target.closest("[data-connect]"); if (cn) startConnect(cn);
 }
 function go(t) { tab = t; store.set("coach-tab", t); render(); $("#scroll").scrollTop = 0; }
-function openSheet(id) { if (location.hash !== "#" + id) history.pushState({ s: id }, "", "#" + id); renderSheet(); }
+function openSheet(id) { if (location.hash !== "#" + id) history.pushState({ s: id, app: 1 }, "", "#" + id); renderSheet(); }
+// Cerrar la ficha: atrás si la abrimos nosotros; si la app arrancó en ella (desde un aviso), no hay página anterior y se vuelve a la pestaña.
+function sheetBack() { if (history.state?.app) history.back(); else { history.replaceState(null, "", location.pathname); renderSheet(); } }
 window.addEventListener("popstate", renderSheet);
 function renderSheet() {
   const sh = $("#sheet"); if (!sh) return;
@@ -872,7 +874,7 @@ function edgeSwipe(sh) {
   let x0 = null, dx = 0;
   sh.addEventListener("touchstart", e => { const x = e.touches[0].clientX; if (x < 28) { x0 = x; dx = 0; sh.classList.add("drag"); } }, { passive: true });
   sh.addEventListener("touchmove", e => { if (x0 === null) return; dx = Math.max(0, e.touches[0].clientX - x0); sh.style.transform = `translateX(${dx}px)`; }, { passive: true });
-  sh.addEventListener("touchend", () => { if (x0 === null) return; x0 = null; sh.classList.remove("drag"); sh.style.transform = ""; if (dx > 90) history.back(); });
+  sh.addEventListener("touchend", () => { if (x0 === null) return; x0 = null; sh.classList.remove("drag"); sh.style.transform = ""; if (dx > 90) sheetBack(); });
 }
 
 /* ---------- Fuerza: maniquí y formulario ---------- */
@@ -966,7 +968,7 @@ function wireStrength(x) {
     if (!res.ok) { err.textContent = res.error === "red" ? "Sin conexión. Inténtalo en un momento." : "No se pudo guardar. Revisa los datos e inténtalo otra vez."; return; }
     try { await loadAll(); } catch {}
     toast(res.intervals ? "Guardada y enviada a intervals.icu" : "Sesión guardada");
-    $("#scontent").dataset.id = ""; history.back(); render();
+    $("#scontent").dataset.id = ""; sheetBack(); render();
   };
   const del = $("#f-del");
   if (del) del.onclick = async () => {
@@ -975,7 +977,7 @@ function wireStrength(x) {
     const res = await callFn("strength_delete", { id: x.id });
     if (!res.ok) { del.disabled = false; err.textContent = "No se pudo eliminar. Inténtalo otra vez."; return; }
     S.strength = (S.strength || []).filter(y => y.id !== x.id); saveCache();
-    toast("Sesión eliminada"); $("#scontent").dataset.id = ""; history.back(); render();
+    toast("Sesión eliminada"); $("#scontent").dataset.id = ""; sheetBack(); render();
   };
 }
 
@@ -1007,10 +1009,10 @@ function wireFeedback(r) {
     await stopRec();
     const text = ta.value.trim();
     if (text.length < 5) { err.textContent = "Cuéntale algo al coach antes de enviar."; ta.focus(); return; }
-    ta.blur(); send.disabled = true; wireFeedback.busy = true;
+    ta.blur(); send.disabled = true; ta.readOnly = true; ta.classList.add("locked"); if (mic) mic.disabled = true; wireFeedback.busy = true;
     live.innerHTML = `<div class="thinking"><i></i><i></i><i></i><span>El coach está leyendo tu salida…</span></div>`;
     const res = await callFn("analyze", { ride_id: r.id, text });
-    wireFeedback.busy = false; send.disabled = false;
+    wireFeedback.busy = false; send.disabled = false; ta.readOnly = false; ta.classList.remove("locked"); if (mic) mic.disabled = false;
     if (!res.ok) {
       live.innerHTML = "";
       err.textContent = limitMsg(res, "análisis") || { falta_clave: "El análisis aún no está configurado. Avisa a Manu.", no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu texto sigue guardado; inténtalo en un momento." }[res.error] || `No se pudo analizar ahora (${res.error || "error"}). Tu texto sigue guardado; inténtalo otra vez.`;
@@ -1118,7 +1120,7 @@ let goFb = /^#r-/.test(location.hash) ? location.hash.slice(3) : null;
 function openFromNotification(url) {
   const h = new URL(url, location.href).hash; if (!h) return;
   if (h.startsWith("#r-")) goFb = h.slice(3);
-  if (location.hash === h) history.replaceState({ s: h.slice(1) }, "", h); else history.pushState({ s: h.slice(1) }, "", h);
+  if (location.hash === h) history.replaceState({ s: h.slice(1) }, "", h); else history.pushState({ s: h.slice(1), app: 1 }, "", h);
   if ($("#sheet")) { if ($("#sheet").classList.contains("on") && $("#scontent").dataset.id === goFb) $("#scontent").dataset.id = ""; renderSheet(); }
 }
 async function consumeNav() {
