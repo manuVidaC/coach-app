@@ -316,3 +316,17 @@ textarea.locked{opacity:.55;pointer-events:none}
 #replan svg{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
 .day .grp{margin-top:-2px}
 .avhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+/* Tira deslizable de 14 días */
+.whead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:2px}
+.whead .wl{font-family:var(--display);font-size:20px;font-weight:600}
+.whead .wr{font-size:13px;color:var(--muted);white-space:nowrap}
+.hint{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.hint svg{width:14px;height:14px;animation:nudge 1.6s ease-in-out 3}
+@keyframes nudge{50%{transform:translateX(4px)}}
+.dstrip{display:flex;gap:5px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-top:10px;padding-bottom:2px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.dstrip::-webkit-scrollbar{display:none}
+.dstrip .day{flex:0 0 calc((100% - 6*5px - 0.7*48px) / 7);scroll-snap-align:start}
+.dstrip .day.mon2{margin-left:10px}
+.wdots{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.wdots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .2s,width .2s}
+.wdots i.on{background:var(--fg);width:16px;border-radius:3px}

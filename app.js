@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.8.2";
+const VERSION = "1.8.3";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -413,25 +413,52 @@ function nextAdvice(w) {
 const DL = ["L", "M", "X", "J", "V", "S", "D"], LVN = ["No puedo", "Corta · ≤1 h", "Media · 1,5–2 h", "Larga · 3 h+"], LVT = ["No", "≤1 h", "1,5–2 h", "3 h+"];
 const GRP = '<svg viewBox="0 0 30 14" width="30" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g opacity=".45"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g><g opacity=".7" transform="translate(5.6 -1)"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g><g transform="translate(11.2 0)"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g></svg>';
 function daysHTML(w0) {
-  const nextWk = S.availNext, mon = new Date(w0.mon); if (nextWk) mon.setDate(mon.getDate() + 7);
-  const w = nextWk ? { key: iso(mon), mon, inW: [] } : w0;
-  const av = S.avail?.[w.key], days = av?.days || {}, td = iso(today());
-  const cells = DL.map((l, i) => {
-    const d = new Date(w.mon); d.setDate(d.getDate() + i); const k = iso(d), x = days[k] || {}, past = k < td;
-    if (past) { const rode = w.inW.some(r => r.date === k); return `<div class="day past"><div class="dbtn"><span class="d">${l}</span><span class="n">${d.getDate()}</span><span class="ok">${rode ? "✓" : "–"}</span></div><span class="dt"></span><span class="grp"></span></div>`; }
+  // Una sola tira de 14 días (esta semana y la siguiente) que se desliza con el dedo, como la previsión del Tiempo.
+  const td = iso(today()), wk = S.availWk || 0;
+  const cells = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(w0.mon); d.setDate(d.getDate() + i);
+    const k = iso(d), key = iso(monday(d)), x = S.avail?.[key]?.days?.[k] || {}, l = DL[i % 7], sep = i === 7 ? " mon2" : "";
+    if (k < td) { const rode = w0.inW.some(r => r.date === k); return `<div class="day past${sep}"><div class="dbtn"><span class="d">${l}</span><span class="n">${d.getDate()}</span><span class="ok">${rode ? "✓" : "–"}</span></div><span class="dt"></span><span class="grp"></span></div>`; }
     const lv = x.lv, cls = lv == null ? "unset" : lv === 0 ? "off" : "l" + lv;
-    return `<div class="day ${cls} ${k === td ? "today" : ""}"><button class="dbtn" data-day="${k}" aria-label="${["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][i]} ${d.getDate()}: ${lv == null ? "sin indicar" : LVN[lv]}"><span class="d">${l}</span><span class="n">${d.getDate()}</span><span class="lv"><i></i><i></i><i></i></span></button><span class="dt">${lv == null ? "–" : LVT[lv]}</span><button class="grp ${x.g && lv > 0 ? "on" : ""}" data-grp="${k}" ${lv > 0 ? "" : "disabled"} aria-pressed="${!!(x.g && lv > 0)}" aria-label="Con la grupeta">${GRP}<span>Grupeta</span></button></div>`;
+    return `<div class="day ${cls}${k === td ? " today" : ""}${sep}"><button class="dbtn" data-day="${k}" aria-label="${["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][i % 7]} ${d.getDate()}: ${lv == null ? "sin indicar" : LVN[lv]}"><span class="d">${l}</span><span class="n">${d.getDate()}</span><span class="lv"><i></i><i></i><i></i></span></button><span class="dt">${lv == null ? "–" : LVT[lv]}</span><button class="grp ${x.g && lv > 0 ? "on" : ""}" data-grp="${k}" ${lv > 0 ? "" : "disabled"} aria-pressed="${!!(x.g && lv > 0)}" aria-label="Con la grupeta">${GRP}<span>Grupeta</span></button></div>`;
   }).join("");
+  return `<div class="avail"><p class="eyebrow" style="margin:0">Qué días puedes entrenar</p>
+    <div id="avwk">${weekPart(w0, wk)}</div>
+    <div class="dstrip" id="dstrip">${cells}</div>
+    <div class="wdots" aria-hidden="true"><i class="${wk ? "" : "on"}"></i><i class="${wk ? "on" : ""}"></i></div>
+    <div id="avact">${weekAct(w0, wk)}</div>
+  </div>`;
+}
+function weekPart(w0, wk) {
+  const a = new Date(w0.mon); a.setDate(a.getDate() + 7 * wk); const e = new Date(a); e.setDate(e.getDate() + 6);
+  const seen = store.get("coach-swiped", 0);
+  return `<div class="whead"><span class="wl">${wk ? "Próxima semana" : "Esta semana"}</span><span class="wr">${a.getDate()}${a.getMonth() !== e.getMonth() ? " " + MON[a.getMonth()] : ""}–${e.getDate()} ${MON[e.getMonth()]}</span></div>
+    <p class="muted small" style="margin:2px 0 0">Toca un día para cambiar cuánto tiempo tienes; debajo, si sales con la grupeta.${!seen && !wk ? ` <span class="hint">Desliza para la próxima <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>` : ""}</p>`;
+}
+function weekAct(w0, wk) {
+  const m = new Date(w0.mon); m.setDate(m.getDate() + 7 * wk);
+  const key = iso(m), av = S.avail?.[key], days = av?.days || {}, td = iso(today());
   const dirty = av && (!av.planned_at || av.updated_at > av.planned_at) && Object.entries(days).some(([k, x]) => k >= td && x.lv > 0);
   const plan = av?.plan?.dias?.filter(d => d.fecha >= td) || [];
-  const e = new Date(w.mon); e.setDate(e.getDate() + 6);
-  return `<div class="avail"><div class="avhead"><p class="eyebrow" style="margin:0">Qué días puedes entrenar</p>
-    <div class="wtabs" role="tablist"><button role="tab" data-wk="0" aria-selected="${!nextWk}">Esta</button><button role="tab" data-wk="1" aria-selected="${!!nextWk}">Próxima</button></div></div>
-    <p class="muted small">${nextWk ? `Del ${w.mon.getDate()}${w.mon.getMonth() !== e.getMonth() ? " " + MON[w.mon.getMonth()] : ""} al ${e.getDate()} ${MON[e.getMonth()]}. ` : ""}Toca un día para cambiar cuánto tiempo tienes. Debajo, marca si sales con la grupeta.</p>
-    <div class="days">${cells}</div>
-    ${dirty ? `<button class="btn primary block" id="replan" data-wk="${w.key}">${ICON.refresh}Replanificar ${nextWk ? "la próxima semana" : "semana"}</button>` : ""}
-    ${plan.length && !dirty ? `<div class="wplan"><p class="eyebrow">Plan del coach</p>${av.plan.resumen ? `<p>${md(av.plan.resumen)}</p>` : ""}<ul>${plan.map(d => { const dd = pd(d.fecha); return `<li><span class="wd">${DL[(dd.getDay() + 6) % 7]} ${dd.getDate()}</span><span><b>${esc(d.tipo)}</b>${d.duracion ? ` · ${esc(d.duracion)}` : ""}${d.grupeta ? ` · <span class="gtag">grupeta</span>` : ""}${d.detalle ? `<br><span class="muted small">${esc(d.detalle)}</span>` : ""}</span></li>`; }).join("")}</ul></div>` : ""}
-  </div>`;
+  if (dirty) return `<button class="btn primary block" id="replan" data-wk="${key}">${ICON.refresh}Replanificar ${wk ? "la próxima semana" : "semana"}</button>`;
+  if (plan.length) return `<div class="wplan"><p class="eyebrow">Plan del coach</p>${av.plan.resumen ? `<p>${md(av.plan.resumen)}</p>` : ""}<ul>${plan.map(d => { const dd = pd(d.fecha); return `<li><span class="wd">${DL[(dd.getDay() + 6) % 7]} ${dd.getDate()}</span><span><b>${esc(d.tipo)}</b>${d.duracion ? ` · ${esc(d.duracion)}` : ""}${d.grupeta ? ` · <span class="gtag">grupeta</span>` : ""}${d.detalle ? `<br><span class="muted small">${esc(d.detalle)}</span>` : ""}</span></li>`; }).join("")}</ul></div>`;
+  return wk ? `<p class="muted small" style="margin-top:12px">Marca tus días de la semana que viene y el coach te la planifica.</p>` : "";
+}
+// La tira conserva su posición entre repintados y actualiza título, puntos y plan según la semana que se ve.
+function wireStrip() {
+  const st = $("#dstrip"); if (!st) return;
+  st.scrollLeft = S.availScroll || 0;
+  st.addEventListener("scroll", () => {
+    S.availScroll = st.scrollLeft;
+    if (st.scrollLeft > 20 && !store.get("coach-swiped", 0)) { store.set("coach-swiped", 1); st.closest(".avail").querySelector(".hint")?.remove(); }
+    const first = st.querySelector(".day"), cw = first.getBoundingClientRect().width + 5;
+    const wk = st.scrollLeft + st.clientWidth / 2 > cw * 7 + 5 ? 1 : 0;
+    if (wk !== (S.availWk || 0)) {
+      S.availWk = wk; const w0 = weekState();
+      $("#avwk").innerHTML = weekPart(w0, wk); $("#avact").innerHTML = weekAct(w0, wk);
+      st.closest(".avail").querySelectorAll(".wdots i").forEach((el, i) => el.classList.toggle("on", i === wk));
+    }
+  }, { passive: true });
 }
 let availTimer = null;
 document.addEventListener("click", async e => {
@@ -459,8 +486,6 @@ function changeDay(k, fn) {
 }
 document.addEventListener("click", async e => {
   const d = e.target.closest?.("[data-day]"), g = e.target.closest?.("[data-grp]"), rp = e.target.closest?.("#replan");
-  const wt = e.target.closest?.(".wtabs [data-wk]");
-  if (wt) { S.availNext = wt.dataset.wk === "1"; render(); return; }
   if (d) changeDay(d.dataset.day, x => { x.lv = x.lv == null ? 1 : x.lv === 3 ? 0 : x.lv + 1; if (!x.lv) x.g = false; });
   else if (g && !g.disabled) changeDay(g.dataset.grp, x => { x.g = !x.g; });
   else if (rp) {
@@ -900,7 +925,7 @@ function render() {
   const ae = document.activeElement;
   if ((ae && ae.id === "ask-text") || wireAsk.busy) { if (location.hash) renderSheet(); return; }
   $("#content").innerHTML = (views[tab] || weekView)();
-  wireAsk();
+  wireAsk(); wireStrip();
   $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: "Grupeta", plan: "Plan" }[tab];
   if (tab === "grupeta") { wireGroup(); loadCommunity(); }
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
