@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.8.3";
+const VERSION = "1.9.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -368,7 +368,7 @@ function subscribe() {
 async function callFn(action, body) {
   const { data } = await sb.auth.getSession();
   const tok = data.session?.access_token;
-  const base = ["community", "share", "admin", "seen"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast"].includes(action) ? SUPA_URL + "/functions/v1/planner" : FN;
+  const base = ["community", "share", "admin", "seen"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : FN;
   const r = await fetch(`${base}?a=${action}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, apikey: SUPA_KEY }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: "red" }));
   return j;
@@ -409,6 +409,105 @@ function nextAdvice(w) {
 }
 
 /* ---------- Vistas ---------- */
+// ---------- Entrenos estructurados ----------
+// El coach los manda como bloques en % del FTP. Aquí se dibujan, se listan y se convierten en un .FIT de entreno.
+const ZN = p => (p < 56 ? 1 : p < 76 ? 2 : p < 91 ? 3 : p < 106 ? 4 : 5);
+const woFtp = () => Number(S.profile?.context?.athlete?.ftp) || 200;
+const woW = p => Math.round(woFtp() * p / 100);
+const woHr = p => { const mx = Number(S.profile?.context?.athlete?.max_hr); if (!mx) return ""; const r = [[0, .68], [.68, .78], [.78, .86], [.86, .93], [.93, 1]][ZN(p) - 1]; return r[0] ? `${Math.round(mx * r[0])}–${Math.round(mx * r[1])} ppm` : `< ${Math.round(mx * r[1])} ppm`; };
+const woFlat = e => (e?.bloques || []).flatMap(b => (b.repetir ? Array.from({ length: b.repetir }, () => b.bloques).flat() : [b]));
+const woMin = e => woFlat(e).reduce((a, b) => a + b.min, 0);
+const woDur = m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + String(Math.round(m % 60)).padStart(2, "0") : ""}` : `${Math.round(m)} min`);
+const woRange = b => (b.pct[0] === b.pct[1] ? `${woW(b.pct[0])} W` : b.rampa ? `${woW(b.pct[0])} → ${woW(b.pct[1])} W` : `${woW(b.pct[0])}–${woW(b.pct[1])} W`);
+function woChart(e, mini) {
+  const max = 120, ftpLine = mini ? "" : `<span class="ftp" style="bottom:${100 / max * 100}%"><span>FTP ${woFtp()} W</span></span>`;
+  return `<div class="wo${mini ? " mini" : ""}" role="img" aria-label="Sesión de ${woDur(woMin(e))} por bloques">${woFlat(e).map(b => { const p = (b.pct[0] + b.pct[1]) / 2; return `<i style="flex:${b.min} 0 0;height:${Math.max(8, Math.round(p / max * 100))}%;background:var(--z${ZN(p)})"></i>`; }).join("")}${ftpLine}</div>`;
+}
+function woKey(e) {
+  const r = (e?.bloques || []).find(b => b.repetir);
+  if (!r) return "";
+  const s = r.bloques.reduce((a, b) => (b.pct[1] > a.pct[1] ? b : a), r.bloques[0]);
+  return `${r.repetir}×${String(s.min).replace(".", ",")} min a <b>${woW(s.pct[0])}–${woW(s.pct[1])} W</b>`;
+}
+function woMeta(e) {
+  const load = Math.round(woFlat(e).reduce((a, b) => { const f = (b.pct[0] + b.pct[1]) / 200; return a + b.min / 60 * f * f * 100; }, 0));
+  const k = woKey(e);
+  return `<div class="wmeta"><span><b>${woDur(woMin(e))}</b></span><span>carga ≈ <b>${load}</b></span>${k ? `<span>${k}</span>` : ""}</div>`;
+}
+function woList(e) {
+  const row = (b, ind) => { const p = (b.pct[0] + b.pct[1]) / 2, hr = woHr(p);
+    return `<li${ind ? ' class="ind"' : ""}><span class="zc" style="background:var(--z${ZN(p)})"></span><span><span class="tt">${esc(b.nombre || "Bloque")}</span><br><span class="tg">${woRange(b)}${hr ? " · " + hr : ""}</span></span><span class="du">${String(b.min).replace(".", ",")}′</span></li>`; };
+  return `<ul class="wsteps">${(e?.bloques || []).map(b => (b.repetir ? `<li class="rep">${b.repetir} veces</li>${b.bloques.map(x => row(x, 1)).join("")}` : row(b))).join("")}</ul>`;
+}
+function woAxis(e) { const t = Math.round(woMin(e)); return `<div class="woax"><span>0′</span><span>${Math.round(t / 3)}′</span><span>${Math.round(2 * t / 3)}′</span><span>${t}′</span></div>`; }
+// s = { date, tipo, entreno, icu_event, week }
+function woActions(s) {
+  const ref = `data-wd="${s.date}"${s.week ? ` data-wk="${s.week}"` : ""}`;
+  return `<button class="btn primary block wshare" data-woshare ${ref}>${ICON.share}Enviar al ciclocomputador</button>` + (s.icu_event?.id
+    ? `<div class="wsent"><span class="ck">✓</span><span>En tu calendario de intervals.icu. Llegará a tu ciclocomputador si lo tienes sincronizado con intervals. <button class="link inline" data-woicu="off" ${ref}>Quitar</button></span></div>`
+    : S.profile?.intervals_connected ? `<p class="muted small wcal">¿Tu ciclocomputador se sincroniza con intervals.icu? <button class="link inline" data-woicu="on" ${ref}>Ponla en tu calendario</button></p>` : "");
+}
+// Busca una sesión con entreno por fecha: el plan vigente o un día del plan semanal.
+function woFind(date) {
+  if (S.plan?.date === date && S.plan.entreno) return { date, tipo: S.plan.tipo, entreno: S.plan.entreno, icu_event: S.plan.icu_event, detalle: S.plan.resumen };
+  for (const [wk, av] of Object.entries(S.avail || {})) { const d = av.plan?.dias?.find(x => x.fecha === date && x.entreno); if (d) return { date, tipo: d.tipo, entreno: d.entreno, icu_event: d.icu_event, detalle: d.detalle, week: wk }; }
+  return null;
+}
+function woDetail(s) {
+  const d = pd(s.date);
+  return `<header><p class="eyebrow">${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]} · ${woDur(woMin(s.entreno))}</p><h1>${esc(s.tipo)}</h1></header>
+  <section class="card">${woChart(s.entreno)}${woAxis(s.entreno)}${woMeta(s.entreno)}${s.detalle ? `<p class="muted small" style="margin-top:8px">${md(s.detalle)}</p>` : ""}${woList(s.entreno)}<div style="margin-top:14px">${woActions(s)}</div></section>`;
+}
+
+// .FIT de entreno (file_id + workout + workout_step), escrito a mano para no cargar el SDK de Garmin.
+function woFIT(e, name) {
+  const bytes = [], u8 = v => bytes.push(v & 255), u16 = v => { u8(v); u8(v >> 8); }, u32 = v => { u16(v & 65535); u16(v >>> 16); };
+  const str = (s, n) => { const b = new TextEncoder().encode(s || ""); for (let i = 0; i < n; i++) u8(i < n - 1 && i < b.length ? b[i] : 0); };
+  const def = (local, global, fields) => { u8(0x40 | local); u8(0); u8(0); u16(global); u8(fields.length); fields.forEach(([n, s, t]) => { u8(n); u8(s); u8(t); }); };
+  def(0, 0, [[0, 1, 0], [1, 2, 0x84], [2, 2, 0x84], [3, 4, 0x8c], [4, 4, 0x86]]);
+  u8(0); u8(5); u16(255); u16(1); u32(1); u32(Math.round(Date.now() / 1000) - 631065600);
+  const steps = [];
+  for (const b of e.bloques) {
+    if (b.repetir) { const start = steps.length; b.bloques.forEach(x => steps.push(x)); steps.push({ repeat: start, times: b.repetir }); }
+    else steps.push(b);
+  }
+  def(1, 26, [[8, 32, 7], [4, 1, 0], [6, 2, 0x84]]);
+  u8(1); str(name, 32); u8(2); u16(steps.length);
+  def(2, 27, [[254, 2, 0x84], [0, 24, 7], [1, 1, 0], [2, 4, 0x86], [3, 1, 0], [4, 4, 0x86], [5, 4, 0x86], [6, 4, 0x86], [7, 1, 0]]);
+  steps.forEach((s, i) => {
+    u8(2); u16(i);
+    if (s.repeat != null) { str("", 24); u8(6); u32(s.repeat); u8(2); u32(s.times); u32(0); u32(0); u8(0); return; }
+    const lo = Math.min(s.pct[0], s.pct[1]), hi = Math.max(s.pct[0], s.pct[1]), nm = (s.nombre || "").toLowerCase();
+    const intensity = /calent/.test(nm) ? 2 : /calma|enfri/.test(nm) ? 3 : hi < 65 ? 4 : 0;
+    str(s.nombre, 24); u8(0); u32(Math.round(s.min * 60000)); u8(4); u32(0); u32(woW(lo) + 1000); u32(woW(hi) + 1000); u8(intensity);
+  });
+  const crc = arr => { const T = [0, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400]; let c = 0; for (const b of arr) { let t = T[c & 15]; c = (c >> 4) & 0x0FFF; c = c ^ t ^ T[b & 15]; t = T[c & 15]; c = (c >> 4) & 0x0FFF; c = c ^ t ^ T[(b >> 4) & 15]; } return c; };
+  const h = [14, 0x20, 2132 & 255, 2132 >> 8, bytes.length & 255, (bytes.length >> 8) & 255, (bytes.length >> 16) & 255, bytes.length >>> 24, 46, 70, 73, 84];
+  const hc = crc(h); h.push(hc & 255, hc >> 8);
+  const all = h.concat(bytes), c = crc(all); all.push(c & 255, c >> 8);
+  return new Uint8Array(all);
+}
+async function woShare(s) {
+  const name = `${s.tipo} ${s.date}`.replace(/[\\/:*?"<>|]/g, "").slice(0, 60);
+  const file = new File([woFIT(s.entreno, s.tipo)], `${name}.fit`, { type: "application/octet-stream" });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: s.tipo }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast("Entreno descargado: ábrelo con la app de tu ciclocomputador");
+}
+document.addEventListener("click", async e => {
+  const sh = e.target.closest?.("[data-woshare]"), ic = e.target.closest?.("[data-woicu]");
+  const el = sh || ic; if (!el) return;
+  const s = woFind(el.dataset.wd); if (!s) return;
+  if (sh) return woShare(s);
+  ic.disabled = true;
+  const res = ic.dataset.woicu === "on"
+    ? await callFn("workout_push", { date: s.date, name: s.tipo, entreno: s.entreno, week_start: s.week || iso(monday(pd(s.date))) })
+    : await callFn("workout_remove", { date: s.date, event_id: s.icu_event?.id, week_start: s.week || iso(monday(pd(s.date))) });
+  if (!res.ok) { ic.disabled = false; toast(res.error === "sin_intervals" ? "Conecta intervals.icu en Ajustes para usar el calendario." : "No se ha podido. Inténtalo en un rato."); return; }
+  try { await loadAll(); } catch {} render();
+  toast(ic.dataset.woicu === "on" ? "Sesión en tu calendario de intervals" : "Sesión quitada del calendario");
+});
+
 // ---------- Qué días puedes entrenar ----------
 const DL = ["L", "M", "X", "J", "V", "S", "D"], LVN = ["No puedo", "Corta · ≤1 h", "Media · 1,5–2 h", "Larga · 3 h+"], LVT = ["No", "≤1 h", "1,5–2 h", "3 h+"];
 const GRP = '<svg viewBox="0 0 30 14" width="30" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g opacity=".45"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g><g opacity=".7" transform="translate(5.6 -1)"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g><g transform="translate(11.2 0)"><circle cx="3.2" cy="10" r="2.4"/><circle cx="9.8" cy="10" r="2.4"/><path d="M3.2 10l2.2-4h3l1.4 4M5.4 6l1.9 4"/></g></svg>';
@@ -431,9 +530,8 @@ function daysHTML(w0) {
 }
 function weekPart(w0, wk) {
   const a = new Date(w0.mon); a.setDate(a.getDate() + 7 * wk); const e = new Date(a); e.setDate(e.getDate() + 6);
-  const seen = store.get("coach-swiped", 0);
   return `<div class="whead"><span class="wl">${wk ? "Próxima semana" : "Esta semana"}</span><span class="wr">${a.getDate()}${a.getMonth() !== e.getMonth() ? " " + MON[a.getMonth()] : ""}–${e.getDate()} ${MON[e.getMonth()]}</span></div>
-    <p class="muted small" style="margin:2px 0 0">Toca un día para cambiar cuánto tiempo tienes; debajo, si sales con la grupeta.${!seen && !wk ? ` <span class="hint">Desliza para la próxima <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>` : ""}</p>`;
+`;
 }
 function weekAct(w0, wk) {
   const m = new Date(w0.mon); m.setDate(m.getDate() + 7 * wk);
@@ -441,7 +539,7 @@ function weekAct(w0, wk) {
   const dirty = av && (!av.planned_at || av.updated_at > av.planned_at) && Object.entries(days).some(([k, x]) => k >= td && x.lv > 0);
   const plan = av?.plan?.dias?.filter(d => d.fecha >= td) || [];
   if (dirty) return `<button class="btn primary block" id="replan" data-wk="${key}">${ICON.refresh}Replanificar ${wk ? "la próxima semana" : "semana"}</button>`;
-  if (plan.length) return `<div class="wplan"><p class="eyebrow">Plan del coach</p>${av.plan.resumen ? `<p>${md(av.plan.resumen)}</p>` : ""}<ul>${plan.map(d => { const dd = pd(d.fecha); return `<li><span class="wd">${DL[(dd.getDay() + 6) % 7]} ${dd.getDate()}</span><span><b>${esc(d.tipo)}</b>${d.duracion ? ` · ${esc(d.duracion)}` : ""}${d.grupeta ? ` · <span class="gtag">grupeta</span>` : ""}${d.detalle ? `<br><span class="muted small">${esc(d.detalle)}</span>` : ""}</span></li>`; }).join("")}</ul></div>`;
+  if (plan.length) return `<div class="wplan"><p class="eyebrow">Plan del coach</p>${av.plan.resumen ? `<p>${md(av.plan.resumen)}</p>` : ""}<ul>${plan.map(d => { const dd = pd(d.fecha); return `<li><span class="wd">${DL[(dd.getDay() + 6) % 7]} ${dd.getDate()}</span><span><b>${esc(d.tipo)}</b>${d.duracion ? ` · ${esc(d.duracion)}` : ""}${d.grupeta ? ` · <span class="gtag">grupeta</span>` : ""}${d.detalle ? `<br><span class="muted small">${esc(d.detalle)}</span>` : ""}</span>${d.entreno ? `<button class="wobtn" data-wo="${d.fecha}" aria-label="Ver la sesión">${woChart(d.entreno, true)}</button>` : ""}</li>`; }).join("")}</ul></div>`;
   return wk ? `<p class="muted small" style="margin-top:12px">Marca tus días de la semana que viene y el coach te la planifica.</p>` : "";
 }
 // La tira conserva su posición entre repintados y actualiza título, puntos y plan según la semana que se ve.
@@ -450,7 +548,6 @@ function wireStrip() {
   st.scrollLeft = S.availScroll || 0;
   st.addEventListener("scroll", () => {
     S.availScroll = st.scrollLeft;
-    if (st.scrollLeft > 20 && !store.get("coach-swiped", 0)) { store.set("coach-swiped", 1); st.closest(".avail").querySelector(".hint")?.remove(); }
     const first = st.querySelector(".day"), cw = first.getBoundingClientRect().width + 5;
     const wk = st.scrollLeft + st.clientWidth / 2 > cw * 7 + 5 ? 1 : 0;
     if (wk !== (S.availWk || 0)) {
@@ -485,6 +582,7 @@ function changeDay(k, fn) {
   render(); clearTimeout(availTimer); availTimer = setTimeout(() => saveAvail(key), 500);
 }
 document.addEventListener("click", async e => {
+  const wob = e.target.closest?.("[data-wo]"); if (wob) { openSheet("wo-" + wob.dataset.wo); return; }
   const d = e.target.closest?.("[data-day]"), g = e.target.closest?.("[data-grp]"), rp = e.target.closest?.("#replan");
   if (d) changeDay(d.dataset.day, x => { x.lv = x.lv == null ? 1 : x.lv === 3 ? 0 : x.lv + 1; if (!x.lv) x.g = false; });
   else if (g && !g.disabled) changeDay(g.dataset.grp, x => { x.g = !x.g; });
@@ -536,13 +634,16 @@ function planCard(compact) {
   if (!p || !p.tipo || pd(p.date) < today()) return compact ? "" : `<div class="empty">No hay sesión propuesta. Pega la convocatoria en <button class="link inline" data-tab="semana">Pregúntale al coach</button> y te la prepara.</div>`;
   const lab = k => { const s = k.replace(/_w$/, " (W)").replace(/_/g, " ").replace(/^if max$/, "IF máximo"); return s.charAt(0).toUpperCase() + s.slice(1); };
   const items = Object.entries(p.objetivos || {}).map(([k, v]) => `<li><strong>${esc(lab(k))}:</strong> ${esc(v)}</li>`).join("");
-  const d = pd(p.date), when = iso(d) === iso(today()) ? "Hoy" : (d - today()) / 864e5 === 1 ? "Mañana" : `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+  const d = pd(p.date), when = iso(d) === iso(today()) ? "Hoy" : (d - today()) / 864e5 === 1 ? "Mañana" : `${["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][d.getDay()]} ${d.getDate()}`;
   const pasos = (p.pasos || []).map((x, i) => `<li><span class="n">${i + 1}</span><span>${md(x)}</span></li>`).join("");
-  if (compact) return `<section class="card"><div class="row between"><h3>Próxima sesión</h3><span class="muted small">${when}</span></div>
-    <p><strong>${esc(p.tipo)}</strong>${p.duracion ? ` · ${esc(p.duracion)}` : ""}</p>${p.resumen ? `<p class="muted">${md(p.resumen)}</p>` : ""}
-    <button class="link" style="color:var(--pine);text-align:left" data-tab="plan">Ver el plan paso a paso ›</button></section>`;
-  return `<section class="card"><div class="row between"><h3>Próxima sesión</h3><span class="muted small">${when}</span></div>
-    <p><strong>${esc(p.tipo)}</strong>${p.duracion ? ` · ${esc(p.duracion)}` : ""}</p>
+  const e = p.entreno, s = e ? { date: p.date, tipo: p.tipo, entreno: e, icu_event: p.icu_event } : null;
+  if (compact) return `<section class="card"><h3>Próxima sesión · ${when}</h3>
+    <p class="wtitle">${esc(p.tipo)}</p>${e ? woChart(e) + woMeta(e) : p.duracion ? `<p class="muted">${esc(p.duracion)}</p>` : ""}${p.resumen ? `<p class="muted small" style="margin-top:8px">${md(p.resumen)}</p>` : ""}
+    ${e ? `<div style="margin-top:14px">${woActions(s)}</div>` : ""}
+    <button class="link" style="color:var(--pine);text-align:left;margin-top:10px" data-tab="plan">Ver ${e ? "la sesión" : "el plan"} paso a paso ›</button></section>`;
+  return `<section class="card"><h3>Próxima sesión · ${when}</h3>
+    <p class="wtitle">${esc(p.tipo)}</p>${e ? woChart(e) + woAxis(e) + woMeta(e) : p.duracion ? `<p class="muted">${esc(p.duracion)}</p>` : ""}
+    ${e ? woList(e) + `<div style="margin-top:14px">${woActions(s)}</div>` : ""}
     ${p.resumen ? `<p>${md(p.resumen)}</p>` : ""}${p.texto ? `<p class="muted">${esc(p.texto)}</p>` : ""}
     ${pasos ? `<ol class="steps-l">${pasos}</ol>` : ""}${items ? `<ul class="ins">${items}</ul>` : ""}
     ${p.alargar ? `<div class="advice"><p class="eyebrow">¿Alargar?</p><p>${md(p.alargar)}</p></div>` : ""}
@@ -902,6 +1003,9 @@ function renderSheet() {
     $("#st").textContent = "Uso del piloto"; $("#back-l").textContent = "Volver";
     sc.innerHTML = S.admin ? adminView(S.admin) : `<div class="empty">Cargando…</div>`;
     if (!S.admin || Date.now() - S.adminAt > 60e3) callFn("admin").then(res => { if (res.ok) { S.admin = res; S.adminAt = Date.now(); if (location.hash === "#uso") sc.innerHTML = adminView(res); } });
+  } else if (h.startsWith("wo-")) {
+    const s = woFind(h.slice(3)); $("#st").textContent = s ? s.tipo : "Sesión"; $("#back-l").textContent = "Volver";
+    sc.innerHTML = s ? woDetail(s) : `<div class="empty">Esta sesión ya no está en tu plan.</div>`;
   } else if (h === "fuerza" || h.startsWith("f-")) {
     if (sc.dataset.id === h && sh.classList.contains("on")) return; // no pisar el formulario abierto
     const x = h === "fuerza" ? null : (S.strength || []).find(y => y.id === h.slice(2));

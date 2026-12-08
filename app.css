@@ -330,3 +330,28 @@ textarea.locked{opacity:.55;pointer-events:none}
 .wdots{display:flex;justify-content:center;gap:6px;margin-top:10px}
 .wdots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .2s,width .2s}
 .wdots i.on{background:var(--fg);width:16px;border-radius:3px}
+/* Entrenos estructurados */
+:root{--z1:#8b9894;--z2:#4fae86;--z3:#d8a93b;--z4:#e2793f;--z5:#d24a3c}
+.wtitle{font-family:var(--display);font-size:24px;font-weight:600;margin:8px 0 0;line-height:1.1}
+.wo{position:relative;height:96px;display:flex;align-items:flex-end;gap:1.5px;margin:12px 0 6px}
+.wo i{display:block;border-radius:3px 3px 1px 1px;min-width:2px}
+.wo.mini{height:24px;gap:1px;margin:0;width:70px;flex:none}
+.wo.mini i{border-radius:1.5px}
+.wo .ftp{position:absolute;left:0;right:0;border-top:1px dashed var(--muted);opacity:.5}
+.wo .ftp span{position:absolute;right:0;top:-15px;font-size:10px;color:var(--muted)}
+.woax{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.wmeta{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 2px;font-size:13px;color:var(--muted)}
+.wmeta b{color:var(--fg);font-weight:600}
+.wshare svg{width:18px;height:18px;margin-right:6px;vertical-align:-3px}
+.wsent{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--pine) 12%,transparent);font-size:14px}
+.wsent .ck{color:var(--pine);font-weight:700}
+.wcal{margin:10px 0 0}
+.wsteps{list-style:none;margin:12px 0 0;padding:0}
+.wsteps li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.wsteps li.ind{padding-left:14px}
+.wsteps li.rep{display:block;font-size:12px;color:var(--muted);padding:10px 0 2px}
+.wsteps .zc{width:10px;height:28px;border-radius:3px}
+.wsteps .tt{font-size:15px}.wsteps .tg{font-size:13px;color:var(--muted)}
+.wsteps .du{font-family:var(--display);font-size:18px;font-weight:600;white-space:nowrap;text-align:right}
+.wplan li{align-items:center}.wplan li>span:nth-child(2){flex:1;min-width:0}
+.wobtn{background:none;border:0;padding:4px;margin:-4px;cursor:pointer;display:flex}
