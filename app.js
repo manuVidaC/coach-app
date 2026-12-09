@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.9.0";
+const VERSION = "1.10.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -539,7 +539,7 @@ function weekAct(w0, wk) {
   const dirty = av && (!av.planned_at || av.updated_at > av.planned_at) && Object.entries(days).some(([k, x]) => k >= td && x.lv > 0);
   const plan = av?.plan?.dias?.filter(d => d.fecha >= td) || [];
   if (dirty) return `<button class="btn primary block" id="replan" data-wk="${key}">${ICON.refresh}Replanificar ${wk ? "la próxima semana" : "semana"}</button>`;
-  if (plan.length) return `<div class="wplan"><p class="eyebrow">Plan del coach</p>${av.plan.resumen ? `<p>${md(av.plan.resumen)}</p>` : ""}<ul>${plan.map(d => { const dd = pd(d.fecha); return `<li><span class="wd">${DL[(dd.getDay() + 6) % 7]} ${dd.getDate()}</span><span><b>${esc(d.tipo)}</b>${d.duracion ? ` · ${esc(d.duracion)}` : ""}${d.grupeta ? ` · <span class="gtag">grupeta</span>` : ""}${d.detalle ? `<br><span class="muted small">${esc(d.detalle)}</span>` : ""}</span>${d.entreno ? `<button class="wobtn" data-wo="${d.fecha}" aria-label="Ver la sesión">${woChart(d.entreno, true)}</button>` : ""}</li>`; }).join("")}</ul></div>`;
+  if (plan.length) return `<div class="wplan"><p class="eyebrow">Plan del coach</p>${av.plan.resumen ? `<p>${md(av.plan.resumen)}</p>` : ""}<ul>${plan.map(d => { const dd = pd(d.fecha); return `<li><span class="wd">${DL[(dd.getDay() + 6) % 7]} ${dd.getDate()}</span><span><b>${d.from === "hecho" ? "✓ " : ""}${esc(d.tipo)}</b>${d.duracion ? ` · ${esc(d.duracion)}` : ""}${d.grupeta ? ` · <span class="gtag">grupeta</span>` : ""}${d.detalle ? `<br><span class="muted small">${esc(d.detalle)}</span>` : ""}</span>${d.entreno ? `<button class="wobtn" data-wo="${d.fecha}" aria-label="Ver la sesión">${woChart(d.entreno, true)}</button>` : ""}</li>`; }).join("")}</ul></div>`;
   return wk ? `<p class="muted small" style="margin-top:12px">Marca tus días de la semana que viene y el coach te la planifica.</p>` : "";
 }
 // La tira conserva su posición entre repintados y actualiza título, puntos y plan según la semana que se ve.
@@ -711,7 +711,111 @@ function refHTML(r) {
   <div class="cmp"><div class="me"><span>Hoy</span><b>${c.time}</b><span>${c.w ?? "–"} W · ${c.hr ?? "–"} ppm</span></div><div><span>Mediana</span><b>${c.median_time}</b><span>${c.median_w ?? "–"} W</span></div><div><span>Mejor</span><b>${c.best_time}</b><span>${c.rank} de ${c.of}</span></div></div>
   ${c.eff_vs_median_pct != null ? `<p class="small">Vatios por pulsación <strong>${c.eff_vs_median_pct > 0 ? "+" : ""}${dec(c.eff_vs_median_pct, 1)} %</strong> frente a tu mediana${c.w_halves ? ` · por mitades ${c.w_halves[0]} → ${c.w_halves[1]} W` : ""}.</p>` : ""}</section>`).join("");
 }
+// ---------- Análisis (formato 2): veredicto, titular, hasta 3 puntos, módulo del entreno y próxima sesión ----------
+const IC = {
+  bien: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  corregir: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/></svg>',
+  tip: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+  chat: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg>',
+  send: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+};
+const whenTxt = f => { const d = pd(f), n = Math.round((d - today()) / 864e5); return n === 0 ? "Hoy" : n === 1 ? "Mañana" : `${["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][d.getDay()]} ${d.getDate()}`; };
+function seriesHTML(ss) {
+  const lo = Math.min(...ss.flatMap(s => [s.w, s.rango[0]])) - 15, hi = Math.max(...ss.flatMap(s => [s.w, s.rango[1]])) + 15, x = v => ((v - lo) / (hi - lo) * 100).toFixed(1);
+  return `<div class="series"><div class="legend"><span><i style="background:var(--pine-soft)"></i>Rango previsto</span><span><i style="background:var(--pine);border-radius:50%"></i>Media de la serie</span></div>
+  ${ss.map(s => { const out = s.w < s.rango[0] || s.w > s.rango[1]; return `<div class="sr"><span>${esc(s.nombre)}</span><div class="tr"><i class="band" style="left:${x(s.rango[0])}%;width:${x(s.rango[1]) - x(s.rango[0])}%"></i><i class="dot${out ? " hot" : ""}" style="left:${x(s.w)}%"></i></div><span class="v${out ? " hot" : ""}">${s.w} W</span></div>`; }).join("")}</div>`;
+}
+function entrenoHTML(e) {
+  return `<section class="card wmod"><div class="row between" style="align-items:baseline"><p class="eyebrow">Tu entreno</p><span class="muted small">${esc(e.nombre)}</span></div>
+  ${e.cifra ? `<div class="big"><div><p class="muted small">${esc(e.cifra.texto)}</p><p class="num bn">${esc(e.cifra.valor)}</p></div>${e.chip || e.detalle ? `<div class="bside">${e.chip ? `<span class="verd ok">${esc(e.chip)}</span>` : ""}${e.detalle ? `<p class="muted small">${esc(e.detalle)}</p>` : ""}</div>` : ""}</div>` : ""}
+  ${e.datos?.length ? `<div class="cmp two">${e.datos.map(d => `<div><span>${esc(d.etiqueta)}</span><b>${esc(d.valor)}</b>${d.nota ? `<span>${esc(d.nota)}</span>` : ""}</div>`).join("")}</div>` : ""}
+  ${e.series?.length ? seriesHTML(e.series) : ""}
+  ${e.bloques?.length ? `<div class="blq"><p class="small"><strong>Previsto frente a hecho</strong></p>${e.bloques.map(b => `<div class="bl"><span class="st ${b.estado}">${b.estado === "ok" ? IC.bien : b.estado === "medio" ? "–" : "✕"}</span><span>${esc(b.nombre)}</span><span class="muted">${esc(b.hecho)}</span></div>`).join("")}</div>` : ""}
+  ${e.aviso ? `<div class="note"><p><strong>${esc(e.aviso.titulo)}</strong></p><p>${md(e.aviso.texto)}</p></div>` : ""}</section>`;
+}
 function analysisHTML(r) {
+  const a = r.analysis; if (!a) return "";
+  if (a.v !== 2) return analysisV1(r);
+  const tone = { bien: "ok", medio: "mid", mal: "bad" }[a.veredicto?.tono] || "ok", p = a.proximo;
+  return `<section class="card an"><div class="row"><span class="verd ${tone}">${esc(a.veredicto?.etiqueta || "Analizada")}</span><span class="muted small">Lectura del coach · ${a.at ? new Date(a.at).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : ""}</span></div>
+    <h2 class="tit">${md(a.titular)}</h2>
+    <div class="pts">${(a.puntos || []).map(x => `<div class="pt"><span class="ic ${esc(x.tipo)}">${IC[x.tipo] || IC.bien}</span><p>${x.tipo === "tip" ? "<strong>Tip:</strong> " : ""}${md(x.texto)}</p></div>`).join("")}</div></section>
+  <button class="btn block chatbtn" data-chat="${esc(r.id)}">${IC.chat}Habla con el coach <span class="muted">(chat)</span></button>
+  ${a.entreno ? entrenoHTML(a.entreno) : ""}
+  ${p?.tipo ? `<button class="nextln" data-gosem><span><span class="eyebrow">${p.fecha ? whenTxt(p.fecha) : "Próxima sesión"}</span><b>${esc(p.tipo)}${p.duracion ? ` · ${esc(p.duracion)}` : ""}</b>${p.detalle ? `<span class="muted small">${esc(p.detalle)}</span>` : ""}</span><span class="go">Tu semana ›</span></button>` : ""}
+  ${r.feedback?.text ? `<p class="small muted"><strong>Lo que contaste:</strong> ${esc(r.feedback.text)}</p>` : ""}`;
+}
+
+// ---------- Chat con el coach sobre una salida ----------
+// Pocas preguntas por salida; el servidor lleva la cuenta. Al acabarse, se cierra con «Me interesa, avísame».
+const CHAT = {}; // ride_id -> { messages, questions, max, busy, err }
+const chatMax = () => S.chatMax || 5;
+async function loadChat(r) {
+  const { data } = await sb.from("ride_chats").select("messages,questions").eq("ride_id", r.id).maybeSingle();
+  const c = CHAT[r.id] ||= { messages: [], questions: 0 };
+  if (data && !c.busy) { c.messages = data.messages || []; c.questions = data.questions || 0; }
+  c.loaded = true; paintChat(r);
+}
+function chatView(r) {
+  const d = pd(r.date);
+  return `<header><p class="eyebrow">${esc(r.title || "Salida")} · ${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</p><div class="row between" style="align-items:baseline"><h1>Habla con el coach</h1><span class="muted small" id="chat-n"></span></div></header>
+  <div class="chatlog" id="chatlog" aria-live="polite"></div><div id="chatfoot"></div>`;
+}
+function paintChat(r) {
+  const log = $("#chatlog"), foot = $("#chatfoot"); if (!log || !foot) return;
+  const c = CHAT[r.id] ||= { messages: [], questions: 0 }, max = chatMax(), left = Math.max(0, max - c.questions);
+  $("#chat-n").textContent = c.questions ? `${c.questions} de ${max} preguntas` : "";
+  const bub = (role, t) => `<div class="msg ${role === "user" ? "me" : "co"}">${role === "user" ? esc(t).replace(/\n/g, "<br>") : md(t).replace(/\n/g, "<br>")}</div>`;
+  log.innerHTML = bub("assistant", "Pregúntame lo que quieras de esta salida: cómo la hiciste, qué cambiarías o cómo encaja en tu semana.")
+    + (c.messages || []).map(m => bub(m.role, m.content)).join("")
+    + (c.busy ? `<div class="msg co"><div class="thinking"><i></i><i></i><i></i></div></div>` : "")
+    + (!c.busy && c.questions && left > 0 && left <= 2 ? `<div class="msg note">Te ${left === 1 ? "queda 1 pregunta" : `quedan ${left} preguntas`} sobre esta salida.</div>` : "");
+  if (left === 0 && !c.busy) {
+    const done = store.get("coach-interest", 0);
+    foot.innerHTML = `<section class="card limit"><h3>Has usado las ${max} preguntas de esta salida</h3>
+      <p>Cada respuesta del coach tiene un coste, y durante el piloto cada salida incluye ${max}. Estamos preparando un plan para quien quiera conversar más con él.</p>
+      ${done ? `<p class="okmsg">${IC.bien} Apuntado. Te avisaremos.</p>` : `<button class="btn primary block" id="interest">Me interesa, avísame</button>`}
+      <p class="muted small">Podrás volver a hablar con el coach en tu próxima salida.</p></section>`;
+    const ib = $("#interest"); if (ib) ib.onclick = async () => { ib.disabled = true; const res = await callFn("interest"); if (res.ok) { store.set("coach-interest", 1); paintChat(r); } else { ib.disabled = false; toast("No se pudo guardar. Inténtalo otra vez."); } };
+  } else if (!foot.querySelector("#chat-text")) {
+    foot.innerHTML = `<div class="chatin">${c.questions ? "" : `<div class="chips"><button class="chip" data-q="¿Qué hice bien?">¿Qué hice bien?</button><button class="chip" data-q="¿Qué cambiarías?">¿Qué cambiarías?</button><button class="chip" data-q="Cuéntame más">Cuéntame más</button></div>`}
+      <div class="chatrow"><textarea id="chat-text" rows="1" aria-label="Tu pregunta al coach" placeholder="Pregúntale sobre esta salida…" enterkeyhint="send"></textarea><button class="btn primary sendb" id="chat-send" aria-label="Enviar">${IC.send}</button></div>
+      <p class="ferr" id="chat-err" role="alert"></p><p class="muted small center">Cada salida incluye ${max} preguntas al coach.</p></div>`;
+    wireChat(r);
+  } else {
+    const ch = foot.querySelector(".chips"); if (ch && c.questions) ch.remove();
+    $("#chat-send").disabled = !!c.busy; $("#chat-text").readOnly = !!c.busy;
+  }
+  const sc = $("#sscroll"); requestAnimationFrame(() => sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }));
+}
+function wireChat(r) {
+  const ta = $("#chat-text"), btn = $("#chat-send"), err = $("#chat-err"); if (!ta) return;
+  const key = "coach-chat-draft-" + r.id;
+  ta.value = store.get(key, "");
+  const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
+  ta.oninput = () => { err.textContent = ""; store.set(key, ta.value); grow(); }; grow();
+  $("#chatfoot").querySelectorAll("[data-q]").forEach(b => (b.onclick = () => { ta.value = b.dataset.q; send(); }));
+  const send = async () => {
+    const c = CHAT[r.id] ||= { messages: [], questions: 0 }, text = ta.value.trim();
+    if (c.busy) return;
+    if (text.length < 2) { err.textContent = "Escribe tu pregunta."; ta.focus(); return; }
+    c.busy = true; c.messages = [...(c.messages || []), { role: "user", content: text }]; ta.value = ""; store.del(key); grow(); ta.blur(); paintChat(r);
+    const res = await callFn("chat", { ride_id: r.id, text });
+    c.busy = false;
+    if (res.ok) { c.messages.push({ role: "assistant", content: res.reply }); c.questions = res.questions; if (res.max) S.chatMax = res.max; }
+    else {
+      c.messages.pop();
+      if (res.error === "limite_chat") { c.questions = res.questions || chatMax(); if (res.max) S.chatMax = res.max; }
+      else { const box = $("#chat-text"); if (box) { box.value = text; store.set(key, text); } }
+    }
+    paintChat(r);
+    if (!res.ok && res.error !== "limite_chat") { const e2 = $("#chat-err"); if (e2) e2.textContent = limitMsg(res, "mensajes al coach") || { no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu pregunta sigue escrita." }[res.error] || `El coach no ha podido responder ahora (${res.error || "error"}). Inténtalo otra vez.`; }
+  };
+  btn.onclick = send;
+  ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) { e.preventDefault(); send(); } };
+}
+
+function analysisV1(r) {
   const a = r.analysis; if (!a) return "";
   return `<section class="card"><div class="row between"><h3>Lectura del coach</h3><span class="muted small">${a.at ? new Date(a.at).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : ""}</span></div>
   ${a.lectura ? `<p>${md(a.lectura)}</p>` : ""}
@@ -914,14 +1018,14 @@ function adminView(a) {
     <label for="bc-t">Título</label><input id="bc-t" maxlength="60" value="Nueva versión disponible">
     <label for="bc-b">Texto</label><input id="bc-b" maxlength="180" placeholder="Abre la app para ver las novedades.">
     <button class="btn primary block" id="bcast" style="margin-top:10px">Enviar aviso a todos</button></section>`;
-  return `<header><h1>Uso del piloto</h1><p class="muted">${a.users.length} ciclistas dentro${a.pending_invites ? ` · ${a.pending_invites} invitación pendiente${a.pending_invites > 1 ? "s" : ""}` : ""}</p></header>
+  return `<header><h1>Uso del piloto</h1><p class="muted">${a.users.length} ciclistas dentro${a.pending_invites ? ` · ${a.pending_invites} invitación pendiente${a.pending_invites > 1 ? "s" : ""}` : ""}${a.interested ? ` · ${a.interested} con «Me interesa» en el chat` : ""}</p></header>
   <section class="card"><h3>Presupuesto de Claude este mes</h3><p><b style="font-size:28px;font-family:var(--display)">${b.spent.toFixed(2).replace(".", ",")} $</b> <span class="muted">de ${b.max} $</span></p><i class="pbar" style="margin:10px 0"><i style="width:${pct}%"></i></i><p class="muted small">${b.today} de ${b.day_max} llamadas en las últimas 24 h · estimado con precio conservador</p></section>
   ${bc}
   ${a.users.map(u => `<section class="card member">
     <div class="mhead">${avatarHTML(u.name, u.avatar, 44)}<div style="min-width:0"><p class="t">${esc(u.name || "Sin nombre")}</p><p class="m">Última vez ${ago(u.last_seen)}</p></div></div>
     <p class="eyebrow" style="margin-top:14px">Últimos 7 días</p><div class="mgrid">${n(u.opens7, "aperturas")}${n(u.analyses7, "análisis")}${n(u.asks7, "preguntas")}${n(u.refresh7, "búsquedas")}</div>
     <p class="eyebrow" style="margin-top:12px">Últimos 30 días</p><div class="mgrid">${n(u.rides30, "salidas")}${n(u.pending, "sin feedback")}${n(u.strength30, "fuerza")}${n(u.cost_month.toFixed(2).replace(".", ",") + " $", "gasto del mes")}</div>
-    <p class="muted small" style="margin-top:8px">${[u.connected ? "intervals ✓" : "sin intervals", u.push ? "avisos ✓" : "sin avisos", u.hidden?.length ? "oculta: " + u.hidden.join(", ") : "muestra todo", u.import === "importando" ? "importando historial" : ""].filter(Boolean).join(" · ")}</p>
+    <p class="muted small" style="margin-top:8px">${[u.chats7 ? `${u.chats7} mensaje${u.chats7 > 1 ? "s" : ""} al chat (7 días)` : "", u.interested ? "quiere más conversación ✓" : "", u.connected ? "intervals ✓" : "sin intervals", u.push ? "avisos ✓" : "sin avisos", u.hidden?.length ? "oculta: " + u.hidden.join(", ") : "muestra todo", u.import === "importando" ? "importando historial" : ""].filter(Boolean).join(" · ")}</p>
   </section>`).join("")}`;
 }
 
@@ -955,6 +1059,8 @@ function onContentClick(e) {
   const r = e.target.closest("[data-ride]"); if (r) { openSheet("r-" + r.dataset.ride); return; }
   const f = e.target.closest("[data-strength]"); if (f) { openSheet("f-" + f.dataset.strength); return; }
   if (e.target.closest("[data-new-strength]")) { openSheet("fuerza"); return; }
+  const ch = e.target.closest("[data-chat]"); if (ch) { openSheet("c-" + ch.dataset.chat); return; }
+  if (e.target.closest("[data-gosem]")) { history.replaceState(null, "", location.pathname); renderSheet(); go("semana"); return; }
   const t = e.target.closest("[data-tab]"); if (t) { go(t.dataset.tab); return; }
   const o = e.target.closest("[data-open]"); if (o) { openSheet(o.dataset.open); return; }
   const mb = e.target.closest("[data-member]"); if (mb) { openSheet("m-" + mb.dataset.member); return; }
@@ -1011,6 +1117,12 @@ function renderSheet() {
     const x = h === "fuerza" ? null : (S.strength || []).find(y => y.id === h.slice(2));
     $("#st").textContent = x ? "Editar fuerza" : "Nueva sesión de fuerza"; $("#back-l").textContent = "Volver"; sc.dataset.id = h;
     sc.innerHTML = strengthForm(x); wireStrength(x);
+  } else if (h.startsWith("c-")) {
+    const r = S.rides.find(x => x.id === h.slice(2));
+    $("#st").textContent = "Habla con el coach"; $("#back-l").textContent = "Salida";
+    if (!r) sc.innerHTML = `<div class="empty">Esta salida aún no está aquí.</div>`;
+    else if (sc.dataset.id === h && sh.classList.contains("on") && $("#chatlog")) paintChat(r); // no pisar lo que está escribiendo
+    else { sc.dataset.id = h; sc.innerHTML = chatView(r); paintChat(r); loadChat(r); }
   } else if (h.startsWith("r-")) {
     const r = S.rides.find(x => x.id === h.slice(2));
     if (!r) { sc.innerHTML = `<div class="empty">Esta salida aún no está aquí. Tira hacia abajo en Salidas para buscarla.</div>`; }

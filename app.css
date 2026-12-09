@@ -355,3 +355,47 @@ textarea.locked{opacity:.55;pointer-events:none}
 .wsteps .du{font-family:var(--display);font-size:18px;font-weight:600;white-space:nowrap;text-align:right}
 .wplan li{align-items:center}.wplan li>span:nth-child(2){flex:1;min-width:0}
 .wobtn{background:none;border:0;padding:4px;margin:-4px;cursor:pointer;display:flex}
+
+/* Análisis (formato 2): veredicto, titular, puntos, módulo del entreno y próxima sesión (v1.10.0) */
+.verd{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap;background:var(--pine-soft);color:var(--pine)}
+.verd.mid{background:var(--sun-soft);color:var(--sun)}.verd.bad{background:var(--hot-soft);color:var(--hot)}
+.an .tit{font-size:25px;line-height:1.1}
+.pts{display:flex;flex-direction:column;gap:12px}
+.pt{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;font-size:15px;line-height:1.45}
+.pt .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--pine-soft);color:var(--pine)}
+.pt .ic.corregir{background:var(--hot-soft);color:var(--hot)}.pt .ic.tip{background:var(--sun-soft);color:var(--sun)}
+.chatbtn{border:1.5px solid var(--pine);color:var(--pine);font-weight:600;width:100%}
+.chatbtn .muted{font-weight:400}
+.wmod{border-color:var(--pine)}
+.wmod .big{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.wmod .bn{font-size:50px;line-height:1;margin:0}
+.wmod .bside{padding-bottom:6px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.cmp.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.blq{display:flex;flex-direction:column;gap:9px;border-top:1px solid var(--line);padding-top:12px}
+.bl{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bl .muted{text-align:right;font-variant-numeric:tabular-nums}
+.bl .st{color:var(--pine);font-weight:700;display:grid;place-items:center}.bl .st.medio{color:var(--sun)}.bl .st.no{color:var(--hot)}
+.note{background:var(--bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.series{display:flex;flex-direction:column;gap:10px}
+.sr{display:grid;grid-template-columns:64px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:13px}
+.sr .tr{position:relative;height:16px;background:var(--line);border-radius:4px}
+.sr .band{position:absolute;top:0;bottom:0;background:var(--pine-soft)}
+.sr .dot{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--pine)}
+.sr .dot.hot{background:var(--hot)}.sr .v{text-align:right;font-weight:500}.sr .v.hot{color:var(--hot)}
+.nextln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font:inherit;color:var(--fg)}
+.nextln>span:first-child{display:flex;flex-direction:column;gap:2px}
+.nextln .go{color:var(--pine);font-size:14px;white-space:nowrap}
+
+/* Chat con el coach */
+.chatlog{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.msg{max-width:86%;padding:11px 14px;font-size:15px;line-height:1.45;border-radius:16px;overflow-wrap:anywhere}
+.msg.co{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.me{align-self:flex-end;background:var(--pine);color:#fff;border-bottom-right-radius:4px}
+.msg.note{align-self:flex-start;background:var(--sun-soft);color:var(--sun);font-size:14px}
+.chatin{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.chatrow{display:grid;grid-template-columns:minmax(0,1fr) 50px;gap:8px;align-items:end}
+.chatrow textarea{min-height:50px;resize:none;padding:13px 12px;background:var(--card)}
+.sendb{min-height:50px;padding:0;width:50px}
+.center{text-align:center}
+.limit{border-color:var(--pine);margin-top:14px}
+.okmsg{display:flex;gap:6px;align-items:center;color:var(--pine);font-weight:600}
