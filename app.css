@@ -399,3 +399,49 @@ textarea.locked{opacity:.55;pointer-events:none}
 .center{text-align:center}
 .limit{border-color:var(--pine);margin-top:14px}
 .okmsg{display:flex;gap:6px;align-items:center;color:var(--pine);font-weight:600}
+
+/* v1.10.1 · «Previsto frente a hecho» en dos líneas, sin solapes */
+.bl{grid-template-columns:22px minmax(0,1fr);align-items:start;gap:10px}
+.bl .st{margin-top:2px}
+.bl b{display:block;font-weight:600;font-size:15px;line-height:1.35}
+.bl div>span{display:block;font-size:14px;line-height:1.45;color:var(--muted)}
+
+/* v1.10.1 · Chat con el Coach al estilo de las apps de mensajería */
+:root{--me-bub:#d7efe2;--me-fg:#12251e;--me-tm:#4e7a66;--chat-bg:#e9eee9;--chat-dot:#d8e0da}
+@media (prefers-color-scheme:dark){:root{--me-bub:#1f5a45;--me-fg:#f2f7f4;--me-tm:#a9d6c1;--chat-bg:#0b1210;--chat-dot:#1a2522}}
+.cav{width:38px;height:38px;border-radius:50%;background:var(--club);border:1.5px solid var(--mint);color:var(--mint);display:grid;place-items:center;flex:none}
+.chatmode .topbar .t{opacity:1;display:flex;align-items:center;gap:10px;text-align:left;padding:0 4px;overflow:visible}
+.chatmode #back-l{display:none}
+.cnm{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.cnm b{font-size:17px;font-weight:600}
+.cnm span{font-size:13px;color:var(--pine);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatmode #sscroll{background-color:var(--chat-bg);background-image:radial-gradient(var(--chat-dot) 1px,transparent 1px);background-size:18px 18px;padding-bottom:0}
+.chatmode #scontent{min-height:100%;gap:0}
+.chatlog{flex:1;display:flex;flex-direction:column;gap:6px;padding:8px 0 12px;margin:0}
+.sys{align-self:center;max-width:88%;text-align:center;font-size:12.5px;line-height:1.4;padding:6px 12px;border-radius:8px;background:var(--card);color:var(--muted);margin:4px 0}
+.sys.warn{background:var(--sun-soft);color:var(--sun)}
+.msg{position:relative;max-width:82%;padding:7px 10px 6px;font-size:15px;line-height:1.4;border-radius:10px;margin-top:4px;overflow-wrap:anywhere;border:0}
+.msg.co{align-self:flex-start;background:var(--card);color:var(--fg);border-top-left-radius:0;border-bottom-left-radius:10px}
+.msg.me{align-self:flex-end;background:var(--me-bub);color:var(--me-fg);border-top-right-radius:0;border-bottom-right-radius:10px}
+.msg.co::before{content:"";position:absolute;top:0;left:-7px;border-top:8px solid var(--card);border-left:8px solid transparent}
+.msg.me::before{content:"";position:absolute;top:0;right:-7px;border-top:8px solid var(--me-bub);border-right:8px solid transparent}
+.msg .tm{float:right;margin:6px 0 -2px 10px;font-size:11px;color:var(--muted);display:inline-flex;gap:3px;align-items:center}
+.msg.me .tm{color:var(--me-tm)}
+.msg.typing{display:flex;gap:5px;padding:12px 14px}
+.msg.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.msg.typing i:nth-child(2){animation-delay:.2s}.msg.typing i:nth-child(3){animation-delay:.4s}
+.chatmode #chatfoot{position:sticky;bottom:0;z-index:2;margin:0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl));padding:8px var(--sr) calc(var(--sb) + 10px) var(--sl);background:var(--card);border-top:1px solid var(--line)}
+.chatmode .chatin{margin:0;gap:8px}
+.chatmode .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chatrow{grid-template-columns:minmax(0,1fr) 46px}
+.chatrow textarea{min-height:46px;border-radius:23px;padding:11px 16px;background:var(--bg);border:1px solid var(--line)}
+.sendb{width:46px;height:46px;min-height:46px;border-radius:50%;border:0;padding:0;background:var(--pine);color:var(--bg);display:grid;place-items:center}
+.sendb:disabled{opacity:.5}
+.chatmode .limit{margin:0;border:0;background:transparent;padding:6px 0 0}
+.chatmode .ferr:empty{display:none}
+
+/* Como una app nativa: en el móvil, solo en vertical */
+@media (orientation:landscape) and (max-height:500px) and (min-width:560px){
+  #root{visibility:hidden}
+  body::after{content:"Gira el móvil para usar Coach";position:fixed;inset:0;display:grid;place-items:center;padding-top:90px;box-sizing:border-box;background:var(--club) no-repeat center calc(50% - 30px)/64px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239fe0b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='2' width='10' height='20' rx='2'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E");color:#e7eeea;font:600 22px var(--display);letter-spacing:.02em}
+}

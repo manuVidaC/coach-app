@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.10.0";
+const VERSION = "1.10.1";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -717,7 +717,9 @@ const IC = {
   corregir: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6M12 17h.01"/></svg>',
   tip: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
   chat: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg>',
-  send: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  send: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2z"/></svg>',
+  avatar: '<span class="cav" role="img" aria-label="Coach"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4M12 2v3"/></svg></span>',
+  seen: '<svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6l3 3 6-7M6 9l1 1 6-8"/></svg>',
 };
 const whenTxt = f => { const d = pd(f), n = Math.round((d - today()) / 864e5); return n === 0 ? "Hoy" : n === 1 ? "Mañana" : `${["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][d.getDay()]} ${d.getDate()}`; };
 function seriesHTML(ss) {
@@ -730,7 +732,7 @@ function entrenoHTML(e) {
   ${e.cifra ? `<div class="big"><div><p class="muted small">${esc(e.cifra.texto)}</p><p class="num bn">${esc(e.cifra.valor)}</p></div>${e.chip || e.detalle ? `<div class="bside">${e.chip ? `<span class="verd ok">${esc(e.chip)}</span>` : ""}${e.detalle ? `<p class="muted small">${esc(e.detalle)}</p>` : ""}</div>` : ""}</div>` : ""}
   ${e.datos?.length ? `<div class="cmp two">${e.datos.map(d => `<div><span>${esc(d.etiqueta)}</span><b>${esc(d.valor)}</b>${d.nota ? `<span>${esc(d.nota)}</span>` : ""}</div>`).join("")}</div>` : ""}
   ${e.series?.length ? seriesHTML(e.series) : ""}
-  ${e.bloques?.length ? `<div class="blq"><p class="small"><strong>Previsto frente a hecho</strong></p>${e.bloques.map(b => `<div class="bl"><span class="st ${b.estado}">${b.estado === "ok" ? IC.bien : b.estado === "medio" ? "–" : "✕"}</span><span>${esc(b.nombre)}</span><span class="muted">${esc(b.hecho)}</span></div>`).join("")}</div>` : ""}
+  ${e.bloques?.length ? `<div class="blq"><p class="small"><strong>Previsto frente a hecho</strong></p>${e.bloques.map(b => `<div class="bl"><span class="st ${b.estado}">${b.estado === "ok" ? IC.bien : b.estado === "medio" ? "–" : "✕"}</span><div><b>${esc(b.nombre)}</b>${b.hecho ? `<span>${esc(b.hecho)}</span>` : ""}</div></div>`).join("")}</div>` : ""}
   ${e.aviso ? `<div class="note"><p><strong>${esc(e.aviso.titulo)}</strong></p><p>${md(e.aviso.texto)}</p></div>` : ""}</section>`;
 }
 function analysisHTML(r) {
@@ -740,7 +742,7 @@ function analysisHTML(r) {
   return `<section class="card an"><div class="row"><span class="verd ${tone}">${esc(a.veredicto?.etiqueta || "Analizada")}</span><span class="muted small">Lectura del coach · ${a.at ? new Date(a.at).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : ""}</span></div>
     <h2 class="tit">${md(a.titular)}</h2>
     <div class="pts">${(a.puntos || []).map(x => `<div class="pt"><span class="ic ${esc(x.tipo)}">${IC[x.tipo] || IC.bien}</span><p>${x.tipo === "tip" ? "<strong>Tip:</strong> " : ""}${md(x.texto)}</p></div>`).join("")}</div></section>
-  <button class="btn block chatbtn" data-chat="${esc(r.id)}">${IC.chat}Habla con el coach <span class="muted">(chat)</span></button>
+  <button class="btn block chatbtn" data-chat="${esc(r.id)}">${IC.chat}Habla con el Coach <span class="muted">(chat)</span></button>
   ${a.entreno ? entrenoHTML(a.entreno) : ""}
   ${p?.tipo ? `<button class="nextln" data-gosem><span><span class="eyebrow">${p.fecha ? whenTxt(p.fecha) : "Próxima sesión"}</span><b>${esc(p.tipo)}${p.duracion ? ` · ${esc(p.duracion)}` : ""}</b>${p.detalle ? `<span class="muted small">${esc(p.detalle)}</span>` : ""}</span><span class="go">Tu semana ›</span></button>` : ""}
   ${r.feedback?.text ? `<p class="small muted"><strong>Lo que contaste:</strong> ${esc(r.feedback.text)}</p>` : ""}`;
@@ -756,31 +758,36 @@ async function loadChat(r) {
   if (data && !c.busy) { c.messages = data.messages || []; c.questions = data.questions || 0; }
   c.loaded = true; paintChat(r);
 }
-function chatView(r) {
+const hhmm = iso => { const d = iso ? new Date(iso) : new Date(); return d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); };
+const dayChip = iso => { const d = iso ? new Date(iso) : new Date(), n = Math.round((today() - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return n === 0 ? "Hoy" : n === 1 ? "Ayer" : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }); };
+function chatHead(r, busy) {
   const d = pd(r.date);
-  return `<header><p class="eyebrow">${esc(r.title || "Salida")} · ${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}</p><div class="row between" style="align-items:baseline"><h1>Habla con el coach</h1><span class="muted small" id="chat-n"></span></div></header>
-  <div class="chatlog" id="chatlog" aria-live="polite"></div><div id="chatfoot"></div>`;
+  return `${IC.avatar}<span class="cnm"><b>Coach</b><span>${busy ? "escribiendo…" : `Tu salida del ${DAYS[d.getDay()].toLowerCase()} ${d.getDate()}`}</span></span>`;
 }
+function chatView(r) { return `<div class="chatlog" id="chatlog" aria-live="polite"></div><div id="chatfoot"></div>`; }
 function paintChat(r) {
   const log = $("#chatlog"), foot = $("#chatfoot"); if (!log || !foot) return;
   const c = CHAT[r.id] ||= { messages: [], questions: 0 }, max = chatMax(), left = Math.max(0, max - c.questions);
-  $("#chat-n").textContent = c.questions ? `${c.questions} de ${max} preguntas` : "";
-  const bub = (role, t) => `<div class="msg ${role === "user" ? "me" : "co"}">${role === "user" ? esc(t).replace(/\n/g, "<br>") : md(t).replace(/\n/g, "<br>")}</div>`;
-  log.innerHTML = bub("assistant", "Pregúntame lo que quieras de esta salida: cómo la hiciste, qué cambiarías o cómo encaja en tu semana.")
-    + (c.messages || []).map(m => bub(m.role, m.content)).join("")
-    + (c.busy ? `<div class="msg co"><div class="thinking"><i></i><i></i><i></i></div></div>` : "")
-    + (!c.busy && c.questions && left > 0 && left <= 2 ? `<div class="msg note">Te ${left === 1 ? "queda 1 pregunta" : `quedan ${left} preguntas`} sobre esta salida.</div>` : "");
+  $("#st").innerHTML = chatHead(r, c.busy);
+  const d = pd(r.date), first = (c.messages || [])[0]?.at;
+  const bub = (m) => `<div class="msg ${m.role === "user" ? "me" : "co"}">${m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : md(m.content).replace(/\n/g, "<br>")}<span class="tm">${hhmm(m.at)}${m.role === "user" ? IC.seen : ""}</span></div>`;
+  log.innerHTML = `<span class="sys">${dayChip(first)}</span>
+    <span class="sys warn">Hablamos de tu ${esc(r.title || "salida")} del ${DAYS[d.getDay()].toLowerCase()} ${d.getDate()}. Cada salida incluye ${max} preguntas al Coach.</span>`
+    + bub({ role: "assistant", content: "Pregúntame lo que quieras de esta salida: cómo la hiciste, qué cambiarías o cómo encaja en tu semana.", at: first })
+    + (c.messages || []).map(bub).join("")
+    + (c.busy ? `<div class="msg co typing" aria-label="El Coach está escribiendo"><i></i><i></i><i></i></div>` : "")
+    + (!c.busy && c.questions && left > 0 && left <= 2 ? `<span class="sys">Te ${left === 1 ? "queda 1 pregunta" : `quedan ${left} preguntas`} sobre esta salida</span>` : "");
   if (left === 0 && !c.busy) {
     const done = store.get("coach-interest", 0);
     foot.innerHTML = `<section class="card limit"><h3>Has usado las ${max} preguntas de esta salida</h3>
-      <p>Cada respuesta del coach tiene un coste, y durante el piloto cada salida incluye ${max}. Estamos preparando un plan para quien quiera conversar más con él.</p>
+      <p>Cada respuesta del Coach tiene un coste, y durante la fase Beta cada salida incluye ${max}. Estamos preparando un plan para quien quiera conversar más con él.</p>
       ${done ? `<p class="okmsg">${IC.bien} Apuntado. Te avisaremos.</p>` : `<button class="btn primary block" id="interest">Me interesa, avísame</button>`}
-      <p class="muted small">Podrás volver a hablar con el coach en tu próxima salida.</p></section>`;
+      <p class="muted small">Podrás volver a hablar con el Coach en tu próxima salida.</p></section>`;
     const ib = $("#interest"); if (ib) ib.onclick = async () => { ib.disabled = true; const res = await callFn("interest"); if (res.ok) { store.set("coach-interest", 1); paintChat(r); } else { ib.disabled = false; toast("No se pudo guardar. Inténtalo otra vez."); } };
   } else if (!foot.querySelector("#chat-text")) {
     foot.innerHTML = `<div class="chatin">${c.questions ? "" : `<div class="chips"><button class="chip" data-q="¿Qué hice bien?">¿Qué hice bien?</button><button class="chip" data-q="¿Qué cambiarías?">¿Qué cambiarías?</button><button class="chip" data-q="Cuéntame más">Cuéntame más</button></div>`}
-      <div class="chatrow"><textarea id="chat-text" rows="1" aria-label="Tu pregunta al coach" placeholder="Pregúntale sobre esta salida…" enterkeyhint="send"></textarea><button class="btn primary sendb" id="chat-send" aria-label="Enviar">${IC.send}</button></div>
-      <p class="ferr" id="chat-err" role="alert"></p><p class="muted small center">Cada salida incluye ${max} preguntas al coach.</p></div>`;
+      <p class="ferr" id="chat-err" role="alert"></p>
+      <div class="chatrow"><textarea id="chat-text" rows="1" aria-label="Tu mensaje al Coach" placeholder="Mensaje" enterkeyhint="send"></textarea><button class="sendb" id="chat-send" aria-label="Enviar">${IC.send}</button></div></div>`;
     wireChat(r);
   } else {
     const ch = foot.querySelector(".chips"); if (ch && c.questions) ch.remove();
@@ -799,17 +806,17 @@ function wireChat(r) {
     const c = CHAT[r.id] ||= { messages: [], questions: 0 }, text = ta.value.trim();
     if (c.busy) return;
     if (text.length < 2) { err.textContent = "Escribe tu pregunta."; ta.focus(); return; }
-    c.busy = true; c.messages = [...(c.messages || []), { role: "user", content: text }]; ta.value = ""; store.del(key); grow(); ta.blur(); paintChat(r);
+    c.busy = true; c.messages = [...(c.messages || []), { role: "user", content: text, at: new Date().toISOString() }]; ta.value = ""; store.del(key); grow(); ta.blur(); paintChat(r);
     const res = await callFn("chat", { ride_id: r.id, text });
     c.busy = false;
-    if (res.ok) { c.messages.push({ role: "assistant", content: res.reply }); c.questions = res.questions; if (res.max) S.chatMax = res.max; }
+    if (res.ok) { c.messages.push({ role: "assistant", content: res.reply, at: new Date().toISOString() }); c.questions = res.questions; if (res.max) S.chatMax = res.max; }
     else {
       c.messages.pop();
       if (res.error === "limite_chat") { c.questions = res.questions || chatMax(); if (res.max) S.chatMax = res.max; }
       else { const box = $("#chat-text"); if (box) { box.value = text; store.set(key, text); } }
     }
     paintChat(r);
-    if (!res.ok && res.error !== "limite_chat") { const e2 = $("#chat-err"); if (e2) e2.textContent = limitMsg(res, "mensajes al coach") || { no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu pregunta sigue escrita." }[res.error] || `El coach no ha podido responder ahora (${res.error || "error"}). Inténtalo otra vez.`; }
+    if (!res.ok && res.error !== "limite_chat") { const e2 = $("#chat-err"); if (e2) e2.textContent = limitMsg(res, "mensajes al Coach") || { no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu pregunta sigue escrita." }[res.error] || `El Coach no ha podido responder ahora (${res.error || "error"}). Inténtalo otra vez.`; }
   };
   btn.onclick = send;
   ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) { e.preventDefault(); send(); } };
@@ -920,14 +927,14 @@ function settingsView() {
     <div class="rowi"><span>intervals.icu</span>${S.profile?.intervals_connected ? `<span class="muted small">Conectado${S.profile.import_status === "importando" ? " · importando" : ""}</span>` : `<button class="btn" id="icu-connect" style="min-height:36px;padding:6px 12px">Conectar</button>`}</div>
     <div class="rowi"><span>Tu ficha</span><button class="btn" id="edit-profile" style="min-height:36px;padding:6px 12px">Editar</button></div>
     <div class="rowi"><span>Qué ve la grupeta</span><button class="btn" data-open="compartir" style="min-height:36px;padding:6px 12px">Elegir</button></div>
-    ${S.profile?.athlete_key === "manu" ? `<div class="rowi"><span>Uso del piloto</span><button class="btn" data-open="uso" style="min-height:36px;padding:6px 12px">Ver</button></div>` : ""}
+    ${S.profile?.athlete_key === "manu" ? `<div class="rowi"><span>Uso de la fase Beta</span><button class="btn" data-open="uso" style="min-height:36px;padding:6px 12px">Ver</button></div>` : ""}
     <div class="rowi"><span>Versión</span><span class="muted small">${VERSION} <span class="beta sm">Beta</span></span></div>
   </section>
   <button class="btn block" id="logout" style="color:var(--hot)">Cerrar sesión</button>`;
 }
 
 
-/* ---------- Grupeta: comunidad del piloto ---------- */
+/* ---------- Grupeta: comunidad de la fase Beta ---------- */
 function avatarHTML(name, url, size = 40) {
   const ini = esc(String(name || "?").trim()[0]?.toUpperCase() || "?");
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.45)}px">${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<span>${ini}</span></span>`;
@@ -949,7 +956,7 @@ const SHARE_OPTS = [
 function shareCard(full) {
   const cur = S.community?.share || { semana: true, salidas: true, subidas: true };
   return `<section class="card share" id="share-card">
-    <p class="muted small">Todos los del piloto aparecéis en la grupeta con nombre, foto y bici. Tú eliges qué más se ve de ti. Nunca se comparten tu objetivo, tu salud, lo que le cuentas al coach ni sus análisis.</p>
+    <p class="muted small">Todos los de la fase Beta aparecéis en la grupeta con nombre, foto y bici. Tú eliges qué más se ve de ti. Nunca se comparten tu objetivo, tu salud, lo que le cuentas al coach ni sus análisis.</p>
     ${SHARE_OPTS.map(([k, t, d]) => `<div class="rowi"><div><div>${t}</div><div class="muted small">${d}</div></div><button class="switch ${cur[k] ? "on" : ""}" data-share="${k}" aria-label="${t}"></button></div>`).join("")}
     <button class="btn primary block" id="share-save">Guardar</button>
   </section>`;
@@ -997,7 +1004,7 @@ function groupView() {
   if (!c) return `<header><p class="eyebrow">Tikismikis</p><h1>Grupeta</h1></header><div class="empty">Cargando la grupeta…</div>`;
   const me = c.members.find(m => m.me), others = c.members.filter(m => !m.me)
     .sort((a, b) => String(b.salidas?.[0]?.date || "").localeCompare(String(a.salidas?.[0]?.date || "")));
-  return `<header><p class="eyebrow">Tikismikis · piloto</p><h1>Grupeta</h1></header>
+  return `<header><p class="eyebrow">Tikismikis · fase Beta</p><h1>Grupeta</h1></header>
   ${me ? `<section class="card list">${memberRow(me)}</section>` : ""}
   ${!c.decided ? `<p class="muted small" style="margin:-4px 4px 0">Se ve tu semana, tus salidas y tus subidas. <button class="link inline" data-open="compartir">Elegir qué mostrar</button></p>` : ""}
   <h2 class="sect">${others.length} compañero${others.length === 1 ? "" : "s"}</h2>
@@ -1005,7 +1012,7 @@ function groupView() {
   ${c.subidas.length ? `<section class="card list"><button class="mrow" data-open="subidas"><span class="ico cup">${ICON.trophy}</span><div class="mtxt"><p class="t">Subidas del club</p><p class="m">Tiempos de la grupeta en ${c.subidas.length} subida${c.subidas.length === 1 ? "" : "s"}</p></div><span class="chev">›</span></button></section>` : ""}`;
 }
 
-/* ---------- Uso del piloto (solo Manu) ---------- */
+/* ---------- Uso de la fase Beta (solo Manu) ---------- */
 function ago(iso) {
   if (!iso) return "nunca";
   const m = Math.round((Date.now() - Date.parse(iso)) / 60e3);
@@ -1018,7 +1025,7 @@ function adminView(a) {
     <label for="bc-t">Título</label><input id="bc-t" maxlength="60" value="Nueva versión disponible">
     <label for="bc-b">Texto</label><input id="bc-b" maxlength="180" placeholder="Abre la app para ver las novedades.">
     <button class="btn primary block" id="bcast" style="margin-top:10px">Enviar aviso a todos</button></section>`;
-  return `<header><h1>Uso del piloto</h1><p class="muted">${a.users.length} ciclistas dentro${a.pending_invites ? ` · ${a.pending_invites} invitación pendiente${a.pending_invites > 1 ? "s" : ""}` : ""}${a.interested ? ` · ${a.interested} con «Me interesa» en el chat` : ""}</p></header>
+  return `<header><h1>Uso de la fase Beta</h1><p class="muted">${a.users.length} ciclistas dentro${a.pending_invites ? ` · ${a.pending_invites} invitación pendiente${a.pending_invites > 1 ? "s" : ""}` : ""}${a.interested ? ` · ${a.interested} con «Me interesa» en el chat` : ""}</p></header>
   <section class="card"><h3>Presupuesto de Claude este mes</h3><p><b style="font-size:28px;font-family:var(--display)">${b.spent.toFixed(2).replace(".", ",")} $</b> <span class="muted">de ${b.max} $</span></p><i class="pbar" style="margin:10px 0"><i style="width:${pct}%"></i></i><p class="muted small">${b.today} de ${b.day_max} llamadas en las últimas 24 h · estimado con precio conservador</p></section>
   ${bc}
   ${a.users.map(u => `<section class="card member">
@@ -1085,9 +1092,10 @@ window.addEventListener("popstate", () => {
 function renderSheet() {
   const sh = $("#sheet"); if (!sh) return;
   const h = location.hash.slice(1);
-  if (!h) { sh.classList.remove("on"); return; }
+  if (!h) { sh.classList.remove("on", "chatmode"); return; }
   const sc = $("#scontent");
   $("#sact").innerHTML = "";
+  sh.classList.toggle("chatmode", h.startsWith("c-"));
   if (h === "ajustes") {
     $("#st").textContent = "Ajustes"; $("#back-l").textContent = "Volver"; sc.innerHTML = settingsView();
     $("#logout").onclick = async () => { await sb.auth.signOut(); };
@@ -1106,7 +1114,7 @@ function renderSheet() {
     else if (!m) sc.innerHTML = `<div class="empty">No encuentro a este compañero.</div>`;
     else { $("#st").textContent = m.me ? "Tú" : m.name.split(" ")[0]; sc.innerHTML = memberDetail(m); }
   } else if (h === "uso") {
-    $("#st").textContent = "Uso del piloto"; $("#back-l").textContent = "Volver";
+    $("#st").textContent = "Uso de la fase Beta"; $("#back-l").textContent = "Volver";
     sc.innerHTML = S.admin ? adminView(S.admin) : `<div class="empty">Cargando…</div>`;
     if (!S.admin || Date.now() - S.adminAt > 60e3) callFn("admin").then(res => { if (res.ok) { S.admin = res; S.adminAt = Date.now(); if (location.hash === "#uso") sc.innerHTML = adminView(res); } });
   } else if (h.startsWith("wo-")) {
@@ -1119,7 +1127,7 @@ function renderSheet() {
     sc.innerHTML = strengthForm(x); wireStrength(x);
   } else if (h.startsWith("c-")) {
     const r = S.rides.find(x => x.id === h.slice(2));
-    $("#st").textContent = "Habla con el coach"; $("#back-l").textContent = "Salida";
+    $("#back-l").textContent = "";
     if (!r) sc.innerHTML = `<div class="empty">Esta salida aún no está aquí.</div>`;
     else if (sc.dataset.id === h && sh.classList.contains("on") && $("#chatlog")) paintChat(r); // no pisar lo que está escribiendo
     else { sc.dataset.id = h; sc.innerHTML = chatView(r); paintChat(r); loadChat(r); }
