@@ -1,11 +1,22 @@
 // Service worker: arranque instantáneo (shell en caché) y avisos.
-const CACHE = "coach-v1.10.1";
+const CACHE = "coach-v1.11.0";
 const SHELL = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "img/splash.jpg", "img/bg.jpg", "img/shield.png", "icons/icon-64.png", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "coach-nav").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== "coach-nav" && k !== "coach-share").map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
+  // «Compartir» desde otra app (Android): se guarda el archivo y se abre la app en «Subir salida».
+  if (e.request.method === "POST" && u.origin === location.origin && u.pathname.endsWith("/share")) {
+    e.respondWith((async () => {
+      try {
+        const fd = await e.request.formData(), f = fd.get("file");
+        if (f && f.size) await (await caches.open("coach-share")).put("file", new Response(f, { headers: { "x-name": encodeURIComponent(f.name || "salida.fit"), "Content-Type": f.type || "application/octet-stream" } }));
+      } catch (_) { /* sin archivo: se abre igual */ }
+      return Response.redirect(new URL("./#subir", self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (e.request.method !== "GET" || u.hostname.endsWith("supabase.co")) return;
   // Shell: responde desde caché y actualiza por detrás.
   e.respondWith(caches.open(CACHE).then(async c => {

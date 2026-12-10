@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.10.1";
+const VERSION = "1.11.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -42,6 +42,9 @@ const ICON = {
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.3 15.4A8 8 0 1 1 18 6.7"/><path d="M19.6 3.4v4.9h-4.9"/></svg>',
   chev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   dumbbell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>',
+  lock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  alert: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5M12 17.2v.1"/></svg>',
+  upload: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
   mic: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
 };
 
@@ -677,18 +680,96 @@ function wireAsk() {
     toast("Plan listo");
   };
 }
+/* ---------- Salidas bloqueadas (entran en intervals desde Strava) y subida a mano ---------- */
+const blocked = () => (S.profile?.sync_issue?.kind === "strava" && S.profile.sync_issue.items) || [];
+const hm = t => String(t || "").replace(/^0(\d)/, "$1");
+function blockedCard() {
+  const iss = S.profile?.sync_issue, n = blocked().length;
+  if (!n || store.get("coach-blk-hide", "") === iss.activity_id) return "";
+  const last = blocked()[0], d = last.date ? pd(last.date) : null, when = d ? (last.date === todayISO() ? "de hoy" : `del ${d.getDate()} de ${MON[d.getMonth()]}`) : "";
+  return `<section class="card blkcard"><h3>${ICON.alert}${n === 1 ? "Una salida no me llega" : `${n} salidas no me llegan`}</h3>
+    <p class="muted">${n === 1 ? `Tu salida ${when} está` : `La última, ${when}, está`} en intervals.icu pero entró desde Strava, y Strava no deja que otras apps lean esos datos.</p>
+    <div class="row" style="gap:8px"><button class="btn primary" data-open="bloqueada">Cómo arreglarlo</button><button class="btn" data-blk-hide>Ahora no</button></div></section>`;
+}
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function blockedView(h) {
+  const x = h.startsWith("b-") ? blocked().find(y => y.id === h.slice(2)) : null, n = blocked().length;
+  const d = x?.date ? pd(x.date) : null;
+  const head = x ? `<header><p class="eyebrow">${d ? `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}` : ""}${x.time ? " · " + esc(hm(x.time)) : ""}</p><h1>Esta salida no me llega</h1></header>
+      <p class="muted">Está en intervals.icu, pero entró desde Strava y Strava no deja que otras apps la lean. Pásame el archivo y la analizo.</p>`
+    : n ? `<header><h1>${n === 1 ? "Una salida no me llega" : `${n} salidas no me llegan`}</h1></header>
+      <p class="muted">Están en intervals.icu, pero entraron desde Strava y Strava no deja que otras apps las lean. Pásame el archivo de cada una y las analizo.</p>`
+    : `<header><h1>Sube una salida</h1></header><p class="muted">Si una salida no te aparece aquí, pásame su archivo y la analizo.</p>`;
+  const tip = isAndroid ? "En Android, más rápido: en la app de tu aparato toca Compartir en la salida y elige Coach."
+    : isIOS ? "En iPhone: en la app de tu aparato toca Compartir en la salida y «Guardar en Archivos»; después súbelo desde aquí." : "";
+  return `${head}
+    <div class="card" style="gap:10px"><div id="up-live"></div>
+      <button class="btn primary block" id="up-pick">${ICON.upload} Subir el archivo .FIT</button>
+      <input type="file" id="up-file" accept=".fit,.FIT,.tcx,.gpx,.gz,application/octet-stream" hidden>
+      ${tip ? `<p class="muted small">${tip}</p>` : ""}<p class="err" id="up-err" role="alert"></p></div>
+    <section class="card"><h3>Para que no vuelva a pasar</h3>
+      <p class="muted">Si tu ciclocomputador es Garmin, Wahoo, Hammerhead (Karoo), iGPSPORT, Magene, Sigma, Coros, Polar o Suunto, conéctalo directamente a intervals.icu y tus salidas llegarán solas.</p>
+      <a class="btn" href="https://intervals.icu/settings" target="_blank" rel="noopener">Abrir ajustes de intervals.icu ↗</a>
+      <p class="muted small">Abajo, toca «Conexiones» («Connections» si lo tienes en inglés) y luego el logo de tu marca.</p></section>`;
+}
+let upBusy = false;
+function wireUpload() {
+  const pick = $("#up-pick"), inp = $("#up-file"); if (!pick || !inp) return;
+  pick.onclick = () => { if (!upBusy) inp.click(); };
+  inp.onchange = () => { const f = inp.files?.[0]; inp.value = ""; if (f) uploadFit(f); };
+  if (upBusy) upPaint(true);
+}
+function upPaint(on, err) {
+  const live = $("#up-live"), pick = $("#up-pick"), e = $("#up-err");
+  if (live) live.innerHTML = on ? `<div class="thinking"><i></i><i></i><i></i><span>Subiendo tu salida y preparando sus datos…</span></div>` : "";
+  if (pick) pick.disabled = !!on;
+  if (e) e.textContent = err || "";
+}
+const UP_ERR = { formato: "Ese archivo no es de una salida. Tiene que ser .FIT, .TCX o .GPX.", grande: "El archivo es demasiado grande.", duplicada: "Esa salida ya estaba subida en intervals.icu.", no_bici: "Ese archivo no es de una salida en bici.", limite_dia: "Has llegado a las subidas de hoy. Prueba mañana.", sin_intervals: "Conecta antes tu cuenta de intervals.icu en Ajustes.", no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Prueba otra vez." };
+async function uploadFit(file) {
+  if (upBusy) return;
+  upBusy = true; upPaint(true);
+  let res;
+  try {
+    const { data } = await sb.auth.getSession();
+    const fd = new FormData(); fd.append("file", file, file.name || "salida.fit");
+    const r = await fetch(SUPA_URL + "/functions/v1/upload", { method: "POST", headers: { Authorization: "Bearer " + data.session?.access_token, apikey: SUPA_KEY }, body: fd });
+    res = await r.json().catch(() => ({ ok: false, error: "error" }));
+  } catch { res = { ok: false, error: "red" }; }
+  upBusy = false;
+  if (!res.ok) { upPaint(false, UP_ERR[res.error] || "No he podido subirla ahora. Prueba otra vez en un rato."); return; }
+  upPaint(false);
+  try { await loadAll(); } catch {}
+  if (S.profile && "sync_issue" in res) S.profile.sync_issue = res.sync_issue;
+  saveCache(); render();
+  toast("Salida desbloqueada");
+  goFb = res.ride_id; history.replaceState({ s: "r-" + res.ride_id, app: 1 }, "", "#r-" + res.ride_id); renderSheet();
+}
+// Archivo compartido desde otra app (Android): el service worker lo deja en caché y abre #subir.
+async function consumeShare() {
+  try {
+    const c = await caches.open("coach-share"), m = await c.match("file"); if (!m) return;
+    await c.delete("file");
+    const name = decodeURIComponent(m.headers.get("x-name") || "salida.fit"), blob = await m.blob();
+    if (location.hash !== "#subir") { history.pushState({ s: "subir", app: 1 }, "", "#subir"); }
+    renderSheet();
+    uploadFit(new File([blob], name, { type: blob.type || "application/octet-stream" }));
+  } catch {}
+}
+
 const PILL = { pendiente: ["pend", "Pendiente"], analizada: ["ok", "Analizada"], historial: ["hist", "Historial"] };
 function ridesView() {
   const pend = S.rides.filter(r => r.status === "pendiente").length;
-  const items = [...S.rides.map(r => ({ k: "r", d: r.date, x: r })), ...(S.strength || []).map(x => ({ k: "f", d: x.date, x }))].sort((a, b) => b.d.localeCompare(a.d) || (a.k === "f" ? 1 : -1));
+  const items = [...S.rides.map(r => ({ k: "r", d: r.date, x: r })), ...(S.strength || []).map(x => ({ k: "f", d: x.date, x })), ...blocked().filter(x => x.date).map(x => ({ k: "b", d: x.date, x }))].sort((a, b) => b.d.localeCompare(a.d) || (a.k === "b" ? -1 : b.k === "b" ? 1 : a.k === "f" ? 1 : -1));
   const row = it => {
     const d = pd(it.d), dt = `<div class="date"><b>${d.getDate()}</b><span>${MON[d.getMonth()]} · ${DAYS[d.getDay()]}</span></div>`;
+    if (it.k === "b") { const x = it.x; return `<button class="ride blocked" data-blocked="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">${ICON.lock}${x.time ? "Salida de las " + esc(hm(x.time)) : "Salida"}</p><p class="m">No me llega · toca para desbloquear</p></div><span class="pill blk">${ICON.alert}Bloqueada</span></button>`; }
     if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride" data-strength="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · esfuerzo ${x.rpe}${z ? " · " + esc(z) : ""}</p></div><span class="pill str">Fuerza</span></button>`; }
     const r = it.x, m = r.metrics || {}, st = PILL[r.status] || PILL.pendiente;
     return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="pill ${st[0]}">${st[1]}</span></button>`;
   };
   return `<header class="row between" style="align-items:flex-end"><div><p class="eyebrow">${pend ? pend + " pendiente" + (pend > 1 ? "s" : "") + " de feedback" : "Todo analizado"}</p><h1>Salidas</h1></div><button class="btn primary addf" data-new-strength aria-label="Añadir sesión de fuerza"><span class="plus">+</span>${ICON.dumbbell} Fuerza</button></header>
-  ${items.length ? `<div class="list">${items.map(row).join("")}</div>` : `<div class="empty">Aún no hay salidas. Sincroniza una desde el Karoo y tira hacia abajo para buscarla.</div>`}`;
+  ${blockedCard()}${items.length ? `<div class="list">${items.map(row).join("")}</div>` : `<div class="empty">Aún no hay salidas. Sincroniza una desde el Karoo y tira hacia abajo para buscarla.</div>`}`;
 }
 function planView() {
   return `<header><p class="eyebrow">Lo que te propone el coach</p><h1>Plan</h1></header>${planCard(false)}
@@ -1065,6 +1146,8 @@ function shell() {
 function onContentClick(e) {
   const r = e.target.closest("[data-ride]"); if (r) { openSheet("r-" + r.dataset.ride); return; }
   const f = e.target.closest("[data-strength]"); if (f) { openSheet("f-" + f.dataset.strength); return; }
+  const bk = e.target.closest("[data-blocked]"); if (bk) { openSheet("b-" + bk.dataset.blocked); return; }
+  if (e.target.closest("[data-blk-hide]")) { store.set("coach-blk-hide", S.profile?.sync_issue?.activity_id || ""); render(); return; }
   if (e.target.closest("[data-new-strength]")) { openSheet("fuerza"); return; }
   const ch = e.target.closest("[data-chat]"); if (ch) { openSheet("c-" + ch.dataset.chat); return; }
   if (e.target.closest("[data-gosem]")) { history.replaceState(null, "", location.pathname); renderSheet(); go("semana"); return; }
@@ -1125,6 +1208,10 @@ function renderSheet() {
     const x = h === "fuerza" ? null : (S.strength || []).find(y => y.id === h.slice(2));
     $("#st").textContent = x ? "Editar fuerza" : "Nueva sesión de fuerza"; $("#back-l").textContent = "Volver"; sc.dataset.id = h;
     sc.innerHTML = strengthForm(x); wireStrength(x);
+  } else if (h === "bloqueada" || h === "subir" || h.startsWith("b-")) {
+    $("#back-l").textContent = "Volver"; $("#st").textContent = h === "subir" ? "Subir salida" : "Salida bloqueada";
+    if (!(upBusy && sc.dataset.id === h && sh.classList.contains("on"))) { sc.dataset.id = h; sc.innerHTML = blockedView(h); }
+    wireUpload();
   } else if (h.startsWith("c-")) {
     const r = S.rides.find(x => x.id === h.slice(2));
     $("#back-l").textContent = "";
@@ -1179,6 +1266,7 @@ async function refresh() {
   rfBusy = true; rfTick();
   const before = new Set(S.rides.map(r => r.id));
   const res = await callFn("refresh");
+  await fetch(SUPA_URL + "/functions/v1/syncwatch", { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPA_KEY }, body: "{}" }).catch(() => {});
   if (res.ok) store.set("coach-rf-at", Date.now());
   else if (res.retry_in) store.set("coach-rf-at", Date.now() - rfGap() + res.retry_in * 1000);
   try { await loadAll(); render(); } catch {}
@@ -1190,6 +1278,7 @@ async function refresh() {
   else if (res.error === "limite_dia") toast("Has llegado a las búsquedas de hoy. Tus salidas seguirán llegando solas.");
   else if (!res.ok) toast("No he podido buscar ahora. Prueba en un rato.");
   else if (res.reciente) toast("Ya lo estoy buscando: en unos minutos aparecerá.");
+  else if (blocked().length) toast(blocked().length === 1 ? "Tienes una salida bloqueada: tócala para desbloquearla." : `Tienes ${blocked().length} salidas bloqueadas: tócalas para desbloquearlas.`);
   else toast("Todo al día");
 }
 // Mensaje para los límites de uso del coach.
@@ -1440,7 +1529,7 @@ async function enter() {
   if (S.profile && !S.profile.onboarded) { showWelcome(0); return; }
   const later = Date.now() - store.get("coach-connect-later", 0) < 3 * 864e5;
   if (S.profile && !S.profile.intervals_connected && !later) { showConnect(); return; }
-  render(); subscribe(); consumeNav(); markSeen();
+  render(); subscribe(); consumeNav(); consumeShare(); markSeen();
 }
 let entered = false;
 // Al abrir desde un aviso: ir a la salida y bajar hasta "Cuéntame qué tal".
@@ -1469,5 +1558,5 @@ sb.auth.onAuthStateChange((ev, s) => {
   if (session) { if (!entered) { entered = true; enter(); } return; }
   if ((isIOS || isAndroid) && !standalone && !store.get("coach-skip-install", 0)) showInstall(); else showLogin();
 })();
-document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && session) { consumeNav(); markSeen(); try { await loadAll(); render(); } catch {} } });
+document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && session) { consumeNav(); consumeShare(); markSeen(); try { await loadAll(); render(); } catch {} } });
 })();
