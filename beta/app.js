@@ -349,7 +349,7 @@ async function loadAll() {
     sb.from("weeks").select("*").order("week_start", { ascending: true }),
     sb.from("plans").select("data,updated_at").maybeSingle(),
     sb.from("strength_sessions").select("*").order("date", { ascending: false }).limit(120),
-    sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 14 * 864e5))),
+    sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 70 * 864e5))),
   ]);
   if (p.error || r.error) throw p.error || r.error;
   S.profile = p.data; S.rides = r.data || []; S.weeks = {}; (w.data || []).forEach(x => (S.weeks[x.week_start] = x)); S.plan = pl.data?.data || null; S.strength = st.data || []; S.avail = {}; (av?.data || []).forEach(x => (S.avail[x.week_start] = x));
@@ -1238,7 +1238,7 @@ function render() {
   const ae = document.activeElement;
   if ((ae && ae.id === "ask-text") || wireAsk.busy) { if (location.hash) renderSheet(); return; }
   $("#content").innerHTML = (views[tab] || weekView)();
-  wireAsk(); wireStrip(); wireStrip2();
+  wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400);
   $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: "Grupeta", plan: "Plan" }[tab];
   if (tab === "grupeta") { wireGroup(); loadCommunity(); }
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
@@ -1699,6 +1699,94 @@ document.addEventListener("click", e => {
   const g = e.target.closest?.("[data-gset]"); if (g && !g.disabled) { changeDay(g.dataset.gset, x => { x.g = !x.g; if (x.g && !(x.lv > 0)) x.lv = 2; }); return; }
   if (e.target.closest?.("[data-asktoggle]")) { S.askOpen = !S.askOpen; $("#ask")?.classList.toggle("open", S.askOpen); if (S.askOpen) setTimeout(() => $("#ask-text")?.focus(), 50); return; }
   if (e.target.closest?.("[data-askfocus]")) { S.askOpen = true; const a = $("#ask"); if (a) { a.classList.add("open"); a.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("#ask-text")?.focus(), 350); } return; }
+});
+
+/* ---------- Ventana «Salida nueva» al entrar ---------- */
+// Una salida pendiente de las últimas 48 h aparece una sola vez; «Más tarde» la deja en Salidas.
+function newRideCandidate() {
+  const lim = iso(addD(today(), -2)), seen = store.get("nr-seen", []);
+  return S.rides.filter(r => r.status === "pendiente" && r.date >= lim && !seen.includes(r.id)).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+}
+function maybeNewRide() {
+  if (location.hash || $("#nrm") || !$(".app")) return;
+  const r = newRideCandidate(); if (!r) return;
+  const m = r.metrics || {}, d = pd(r.date), n = Math.round((today() - d) / 864e5);
+  const when = n === 0 ? "hoy" : n === 1 ? "ayer" : `${WDL[d.getDay()]} ${d.getDate()}`;
+  const chips = ["Solo", "Con grupeta", "Buenas piernas", "Me costó"];
+  const el = document.createElement("div"); el.id = "nrm"; el.className = "nrm";
+  el.innerHTML = `<div class="nrm-dim" data-nrclose></div>
+  <section class="nrm-sheet" role="dialog" aria-modal="true" aria-labelledby="nrm-t">
+    <div class="nrm-grab"></div>
+    <div class="nrm-head"><div><p class="eyebrow" style="margin:0;color:var(--pine)">Salida nueva · ${when}</p><h2 id="nrm-t">${esc(r.title || "Salida")}</h2></div><button class="iconbtn" data-nrclose aria-label="Cerrar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="nrm-stats"><div><span>Tiempo</span><b>${esc(m.moving || "–")}</b></div><div><span>Distancia</span><b>${m.km != null ? dec(m.km, 1) + " km" : "–"}</b></div><div><span>${m.np_w ? "Potencia" : "Desnivel"}</span><b>${m.np_w ? m.np_w + " W" : (m.elev_m ?? "–") + " m"}</b></div></div>
+    <p class="nrm-q">¿Cómo fue?</p>
+    <div class="nrm-chips">${chips.map(c => `<button class="nrm-chip" data-nrchip="${c}" aria-pressed="false">${c}</button>`).join("")}</div>
+    <textarea id="nrm-text" class="convo" rows="3" placeholder="Tus sensaciones"></textarea>
+    <button class="btn primary block" id="nrm-send" data-nrid="${r.id}">Enviar al coach</button>
+    <button class="btn block nrm-later" data-nrclose>Más tarde</button>
+  </section>`;
+  $(".app").appendChild(el);
+  requestAnimationFrame(() => el.classList.add("on"));
+  store.set("nr-seen", [...store.get("nr-seen", []), r.id].slice(-30));
+}
+function closeNewRide() { const el = $("#nrm"); if (!el) return; el.classList.remove("on"); setTimeout(() => el.remove(), 250); }
+document.addEventListener("click", e => {
+  if (e.target.closest?.("[data-nrclose]")) { closeNewRide(); return; }
+  const c = e.target.closest?.("[data-nrchip]"); if (c) { const on = c.getAttribute("aria-pressed") !== "true"; c.setAttribute("aria-pressed", on); c.classList.toggle("on", on); return; }
+  const s = e.target.closest?.("#nrm-send"); if (s) {
+    const chips = [...document.querySelectorAll(".nrm-chip.on")].map(x => x.dataset.nrchip), txt = $("#nrm-text").value.trim();
+    const all = [chips.join(", "), txt].filter(Boolean).join(". ");
+    const id = s.dataset.nrid;
+    if (all) store.set("coach-draft-" + id, all);
+    closeNewRide(); goFb = id; openSheet("r-" + id);
+    // Con algo escrito, se envía solo en cuanto el formulario está listo; sin texto, te deja en «Cuéntame qué tal».
+    if (all) { let tries = 0; const t = setInterval(() => { const b = $("#send"), ta = $("#fb-text"); if (b && ta && ta.value.trim()) { clearInterval(t); setTimeout(() => b.click(), 600); } else if (++tries > 20) clearInterval(t); }, 150); }
+  }
+});
+
+/* ---------- Plan: calendario con historial ---------- */
+function calItems(k) {
+  const out = [];
+  (S.strength || []).filter(x => x.date === k).forEach(x => out.push({ k: "str", x }));
+  S.rides.filter(r => r.date === k).forEach(r => out.push({ k: "ride", x: r }));
+  const p = dayPlan(k), td = iso(today());
+  if (p && !isRest(p) && !(p.from === "hecho") && !out.some(o => o.k === "ride")) out.push({ k: k >= td ? "plan" : "miss", x: p });
+  else if (p?.entreno) out.push({ k: "wo", x: p });
+  return out;
+}
+function planView() {
+  const off = S.calOff || 0, base = new Date(today().getFullYear(), today().getMonth() + off, 1);
+  const first = monday(base), td = iso(today()), sel = S.calDay || td;
+  const MONL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const dot = { ride: "d-ride", str: "d-str", plan: "d-plan", miss: "d-miss" };
+  let rows = "";
+  for (let w = 0; w < 6; w++) {
+    const wm = addD(first, 7 * w); if (w > 3 && wm.getMonth() !== base.getMonth()) break;
+    const load = S.weeks[iso(wm)]?.load;
+    rows += `<div class="calrow">${Array.from({ length: 7 }, (_, i) => {
+      const d = addD(wm, i), k = iso(d), inM = d.getMonth() === base.getMonth(), it = calItems(k);
+      const wo = it.some(o => o.x?.entreno || o.k === "wo");
+      return `<button class="calc${inM ? "" : " out"}${k === sel ? " sel" : ""}${k === td ? " today" : ""}" data-cal="${k}" aria-label="${d.getDate()} de ${MONL[d.getMonth()]}">${wo ? `<svg class="wo-ic" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><rect x="0" y="7" width="3" height="5"/><rect x="4.5" y="2" width="3" height="10"/><rect x="9" y="5" width="3" height="7"/></svg>` : ""}<span>${d.getDate()}</span><span class="dots">${it.filter(o => dot[o.k]).map(o => `<i class="${dot[o.k]}"></i>`).join("")}</span></button>`;
+    }).join("")}<span class="calload">${load ? nf(load) : ""}</span></div>`;
+  }
+  const items = calItems(sel), sd = pd(sel);
+  const detail = items.length ? items.map(o => {
+    if (o.k === "str") return `<button class="calit" data-strength="${o.x.id}"><span class="tagc t-str">Fuerza</span><b>${esc(o.x.kind)}</b><span class="muted small">${o.x.minutes} min</span></button>`;
+    if (o.k === "ride") { const r = o.x, m = r.metrics || {}; return `<button class="calit" data-ride="${r.id}"><span class="tagc ${r.status === "pendiente" ? "t-pend" : "t-ok"}">${r.status === "pendiente" ? "Pendiente" : "Analizada"}</span><b>${esc(r.title || "Salida")}</b><span class="muted small">${m.km != null ? dec(m.km, 1) : "–"} km · ${esc(m.moving || "")}</span></button>`; }
+    const p = o.x, s = p.entreno ? { date: sel, tipo: p.tipo, entreno: p.entreno, icu_event: p.icu_event, week: iso(monday(sd)) } : null;
+    return `<div class="calit plain"><span class="tagc ${o.k === "plan" ? "t-plan" : o.k === "miss" ? "t-miss" : "t-ok"}">${o.k === "plan" ? "Prevista" : o.k === "miss" ? "No hecha" : "Entreno"}</span><b>${esc(p.tipo)}</b>${p.duracion ? `<span class="muted small">${esc(p.duracion)}</span>` : ""}${s ? woChart(s.entreno) + `<div style="margin-top:8px">${woActions(s)}</div>` : ""}</div>`;
+  }).join("") : `<p class="muted small" style="margin:0">Sin actividad.</p>`;
+  return `<section class="card cal">
+    <div class="calhead"><button class="iconbtn" data-calm="-1" aria-label="Mes anterior">${ICON.chev}</button><h2>${cap(MONL[base.getMonth()])} ${base.getFullYear()}</h2><button class="iconbtn flip" data-calm="1" aria-label="Mes siguiente">${ICON.chev}</button></div>
+    <div class="calrow calw">${DL.map(l => `<span>${l}</span>`).join("")}<span>Carga</span></div>
+    ${rows}
+    <div class="calleg"><span><i class="d-ride"></i>Hecha</span><span><i class="d-plan"></i>Prevista</span><span><i class="d-str"></i>Fuerza</span><span><i class="d-miss"></i>No hecha</span></div>
+  </section>
+  <section class="card calday"><h3 class="dbig">${cap(WDL[sd.getDay()])} ${sd.getDate()}</h3>${detail}</section>`;
+}
+document.addEventListener("click", e => {
+  const c = e.target.closest?.("[data-cal]"); if (c) { S.calDay = c.dataset.cal; render(); return; }
+  const m = e.target.closest?.("[data-calm]"); if (m) { S.calOff = (S.calOff || 0) + +m.dataset.calm; S.calDay = null; render(); }
 });
 
 /* ---------- Arranque ---------- */

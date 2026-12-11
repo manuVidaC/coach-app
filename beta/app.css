@@ -546,3 +546,41 @@ a.btn{text-decoration:none;color:var(--fg)}
 .betabar{font-size:12px;text-align:center;padding:6px;background:var(--sun-soft);color:var(--sun);border-radius:10px}
 .warnline>span{flex:1;min-width:0}
 .warnline .link{flex:none}
+/* Ventana «Salida nueva» */
+.nrm{position:absolute;inset:0;z-index:20;pointer-events:none}
+.nrm-dim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;transition:opacity .25s;pointer-events:auto}
+.nrm-sheet{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;border-top:1px solid var(--line);padding:10px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);pointer-events:auto}
+.nrm.on .nrm-dim{opacity:1}.nrm.on .nrm-sheet{transform:none}
+.nrm-grab{width:40px;height:5px;border-radius:3px;background:var(--line);align-self:center}
+.nrm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.nrm-head h2{margin:2px 0 0;font-family:var(--display,'Barlow Condensed'),sans-serif;font-weight:600;font-size:28px;line-height:1.05}
+.nrm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nrm-stats div{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.nrm-stats span{font-size:12px;color:var(--muted)}.nrm-stats b{font-family:var(--display,'Barlow Condensed'),sans-serif;font-size:22px;font-weight:600}
+.nrm-q{margin:0;font-size:16px;font-weight:600}
+.nrm-chips{display:flex;flex-wrap:wrap;gap:8px}
+.nrm-chip{min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--line);background:none;color:var(--fg);font:inherit;font-size:14px}
+.nrm-chip.on{border-color:var(--pine);background:var(--pine-soft);color:var(--pine);font-weight:600}
+.nrm-later{border:0;background:none;color:var(--muted);min-height:44px}
+/* Calendario */
+.cal{gap:8px}
+.calhead{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center}
+.calhead h2{margin:0;text-align:center;font-family:var(--display,'Barlow Condensed'),sans-serif;font-weight:600;font-size:24px}
+.calhead .flip svg{transform:rotate(180deg)}
+.calrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 40px;gap:4px;align-items:center}
+.calw span{font-size:12px;color:var(--muted);text-align:center}
+.calc{position:relative;height:46px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;cursor:pointer;font-variant-numeric:tabular-nums}
+.calc.out{opacity:.35}.calc.today{border-color:var(--sun)}.calc.sel{border-color:var(--pine);background:var(--pine-soft)}
+.calc .dots{display:flex;gap:3px;height:6px}
+.calc .dots i,.calleg i{display:block;width:6px;height:6px;border-radius:50%}
+.d-ride{background:var(--pine)}.d-plan{border:1.5px solid var(--pine);box-sizing:border-box}.d-str{background:#8fb0ff;border-radius:2px!important}.d-miss{background:var(--faint)}
+.calc .wo-ic{position:absolute;top:3px;right:3px;width:8px;height:8px;fill:var(--sun)}
+.calload{font-size:12px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+.calleg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin-top:4px}
+.calleg span{display:inline-flex;align-items:center;gap:5px}
+.calday{gap:10px}
+.calit{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);padding:10px 0 0;background:none;color:var(--fg);font:inherit;cursor:pointer}
+.calit.plain{cursor:default}
+.calit b{font-size:16px}
+.tagc{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px}
+.t-ok{background:var(--pine-soft);color:var(--pine)}.t-pend{background:var(--sun-soft);color:var(--sun)}.t-plan{border:1px solid var(--pine);color:var(--pine)}.t-miss{background:var(--line);color:var(--muted)}.t-str{background:color-mix(in srgb,#8fb0ff 22%,transparent);color:#8fb0ff}

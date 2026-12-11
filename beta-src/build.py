@@ -29,7 +29,9 @@ rep('if ((isIOS || isAndroid) && !standalone && !store.get("coach-skip-install",
 rep("async function enablePush() {", 'async function enablePush() { toast("En la versión de prueba los avisos siguen en tu app normal."); return false;')
 # Hoja de días dentro del router de hojas.
 rep('  } else if (h.startsWith("c-")) {', '  } else if (h === "dias") {\n    $("#st").textContent = "¿Qué días puedes entrenar?"; $("#back-l").textContent = "Volver"; sc.innerHTML = daysSheet();\n  } else if (h.startsWith("c-")) {')
-rep("wireAsk(); wireStrip();", "wireAsk(); wireStrip(); wireStrip2();")
+rep("wireAsk(); wireStrip();", "wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400);")
+# Calendario: más semanas de plan para rescatar entrenos pasados.
+rep('sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 14 * 864e5)))', 'sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 70 * 864e5)))')
 # Las funciones nuevas sustituyen a las antiguas (en JS gana la última declaración).
 rep("/* ---------- Arranque ---------- */", (here / "overrides.js").read_text() + "\n/* ---------- Arranque ---------- */")
 (out / "app.js").write_text(js)
