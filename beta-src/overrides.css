@@ -129,3 +129,6 @@
 .calit b{font-size:16px}
 .tagc{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px}
 .t-ok{background:var(--pine-soft);color:var(--pine)}.t-pend{background:var(--sun-soft);color:var(--sun)}.t-plan{border:1px solid var(--pine);color:var(--pine)}.t-miss{background:var(--line);color:var(--muted)}.t-str{background:color-mix(in srgb,#8fb0ff 22%,transparent);color:#8fb0ff}
+.drow.off .dl{text-decoration:line-through;text-decoration-thickness:2px;color:var(--faint)}
+.drow.off .dl span{color:var(--faint)}
+.dc.off .n,.dc.off .d{text-decoration:line-through;text-decoration-thickness:2px;color:var(--faint)}

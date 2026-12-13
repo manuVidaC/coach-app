@@ -1531,6 +1531,8 @@ const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); retu
 function dayPlan(k) {
   const av = S.avail?.[iso(monday(pd(k)))], d = av?.plan?.dias?.find(x => x.fecha === k);
   if (d) return d;
+  // El plan vigente solo vale si esa semana no tiene plan propio (si no, se colaría un plan antiguo).
+  if (av?.plan?.dias?.length) return null;
   if (S.plan?.date === k && S.plan.tipo) return { fecha: k, tipo: S.plan.tipo, duracion: S.plan.duracion, detalle: S.plan.resumen, pasos: S.plan.pasos || [], entreno: S.plan.entreno, icu_event: S.plan.icu_event, grupeta: /grupeta/i.test(S.plan.texto || "") };
   return null;
 }
@@ -1584,7 +1586,7 @@ function stripHTML(w0) {
     const rode = S.rides.some(r => r.date === k), done = rode || p?.from === "hecho";
     const mark = done ? "✓" : k === td ? "hoy" : p && !isRest(p) ? "●" : "·";
     const t = k < td ? "" : x.lv == null ? "" : ["—", "≤1 h", "2 h", "3 h+"][x.lv] + (x.g && x.lv > 0 ? " G" : "");
-    const cls = [k === sel ? "sel" : "", k === nextSession() ? "next" : "", done ? "done" : "", k === td ? "today" : "", k < td ? "past" : "", i === 7 ? "mon2" : ""].join(" ");
+    const cls = [x.lv === 0 && k >= td ? "off" : "", k === sel ? "sel" : "", k === nextSession() ? "next" : "", done ? "done" : "", k === td ? "today" : "", k < td ? "past" : "", i === 7 ? "mon2" : ""].join(" ");
     return `<button class="dc ${cls}" data-sel="${k}" aria-label="${WDL[d.getDay()]} ${d.getDate()}${p ? ": " + esc(p.tipo) : ""}"><span class="d">${DL[i % 7]}</span><span class="n">${d.getDate()}</span><span class="m">${mark}</span><span class="t">${t}</span></button>`;
   }).join("")}</div>`;
 }
@@ -1682,7 +1684,7 @@ function daysSheet() {
     const d = addD(w0.mon, i), k = iso(d), x = S.avail?.[iso(monday(d))]?.days?.[k] || {}, pastd = k < td;
     const head = i % 7 === 0 ? `<p class="eyebrow wsep">Semana del ${d.getDate()} al ${addD(d, 6).getDate()} ${MON[addD(d, 6).getMonth()]}</p>` : "";
     const cur = x.lv == null ? -1 : x.lv;
-    return head + `<div class="drow${pastd ? " past" : ""}"><span class="dl"><span>${DL[i % 7]}</span> <b>${d.getDate()}</b></span>
+    return head + `<div class="drow${pastd ? " past" : ""}${x.lv === 0 ? " off" : ""}"><span class="dl"><span>${DL[i % 7]}</span> <b>${d.getDate()}</b></span>
       <div class="seg" role="radiogroup" aria-label="${WDL[d.getDay()]} ${d.getDate()}">${["?", "No", "Corta", "Media", "Larga"].map((l, j) => { const v = j - 1; return `<button role="radio" aria-checked="${cur === v}" ${v < 0 ? 'aria-label="Aún no lo sé"' : ""} class="${cur === v ? "on v" + (v < 0 ? "u" : v) : ""}" data-lvset="${k}" data-v="${v}" ${pastd ? "disabled" : ""}>${l}</button>`; }).join("")}</div>
       <button class="gbtn ${x.g && x.lv > 0 ? "on" : ""}" data-gset="${k}" aria-pressed="${!!(x.g && x.lv > 0)}" aria-label="Con la grupeta" ${pastd ? "disabled" : ""}>${GRP}</button></div>`;
   }).join("");
