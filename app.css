@@ -592,3 +592,12 @@ a.btn{text-decoration:none;color:var(--fg)}
 .drow.off .dl{text-decoration:line-through;text-decoration-thickness:2px;color:var(--faint)}
 .drow.off .dl span{color:var(--faint)}
 .dc.off .n,.dc.off .d{text-decoration:line-through;text-decoration-thickness:2px;color:var(--faint)}
+
+/* Coach en pausa (v1.13.0) */
+.pill.cola{display:inline-flex;align-items:center;gap:4px;background:var(--sun-soft);color:var(--sun);border:1px solid color-mix(in srgb,var(--sun) 55%,transparent);font-weight:600}
+.pausebar,.pausebox{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:9px 12px;border-radius:12px;background:var(--sun-soft);color:var(--sun);border:1px solid color-mix(in srgb,var(--sun) 45%,transparent);font-size:14px;line-height:1.3}
+.pausebar svg,.pausebox svg{flex:none}
+.chatlog .pausebox{width:100%;box-sizing:border-box;margin:10px 0 0}
+.retryw{display:flex;justify-content:center;margin:18px 0 6px}
+.cnm .amb{color:var(--sun)}
+.noans{color:var(--sun);font-weight:600}

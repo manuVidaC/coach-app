@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.12.0";
+const VERSION = "1.13.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -354,7 +354,13 @@ async function loadAll() {
   if (p.error || r.error) throw p.error || r.error;
   S.profile = p.data; S.rides = r.data || []; S.weeks = {}; (w.data || []).forEach(x => (S.weeks[x.week_start] = x)); S.plan = pl.data?.data || null; S.strength = st.data || []; S.avail = {}; (av?.data || []).forEach(x => (S.avail[x.week_start] = x));
   saveCache();
+  pauseCheck();
 }
+// «Coach en pausa»: el servidor dice si Claude no responde. No bloquea la carga.
+function pauseCheck() {
+  callFn("status").then(j => { if (!j?.ok) return; const was = !!S.paused; S.paused = !!j.paused; if (was !== S.paused) render(); }).catch(() => {});
+}
+const CLOCK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>';
 function subscribe() {
   if (channel) sb.removeChannel(channel);
   const uid = session.user.id;
@@ -757,7 +763,7 @@ async function consumeShare() {
   } catch {}
 }
 
-const PILL = { pendiente: ["pend", "Pendiente"], analizada: ["ok", "Analizada"], historial: ["hist", "Historial"] };
+const PILL = { en_cola: ["cola", CLOCK + "En cola"], pendiente: ["pend", "Pendiente"], analizada: ["ok", "Analizada"], historial: ["hist", "Historial"] };
 function ridesView() {
   const pend = S.rides.filter(r => r.status === "pendiente").length;
   const items = [...S.rides.map(r => ({ k: "r", d: r.date, x: r })), ...(S.strength || []).map(x => ({ k: "f", d: x.date, x })), ...blocked().filter(x => x.date).map(x => ({ k: "b", d: x.date, x }))].sort((a, b) => b.d.localeCompare(a.d) || (a.k === "b" ? -1 : b.k === "b" ? 1 : a.k === "f" ? 1 : -1));
@@ -769,7 +775,7 @@ function ridesView() {
     return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="pill ${st[0]}">${st[1]}</span></button>`;
   };
   return `<header class="row between" style="align-items:flex-end"><div><p class="eyebrow">${pend ? pend + " pendiente" + (pend > 1 ? "s" : "") + " de feedback" : "Todo analizado"}</p><h1>Salidas</h1></div><button class="btn primary addf" data-new-strength aria-label="Añadir sesión de fuerza"><span class="plus">+</span>${ICON.dumbbell} Fuerza</button></header>
-  ${blockedCard()}${items.length ? `<div class="list">${items.map(row).join("")}</div>` : `<div class="empty">Aún no hay salidas. Sincroniza una desde el Karoo y tira hacia abajo para buscarla.</div>`}`;
+  ${S.paused ? `<p class="pausebar">${CLOCK}<span>Coach en pausa. Analizará tus salidas al volver.</span></p>` : ""}${blockedCard()}${items.length ? `<div class="list">${items.map(row).join("")}</div>` : `<div class="empty">Aún no hay salidas. Sincroniza una desde el Karoo y tira hacia abajo para buscarla.</div>`}`;
 }
 function planView() {
   return `<header><p class="eyebrow">Lo que te propone el coach</p><h1>Plan</h1></header>${planCard(false)}
@@ -843,7 +849,7 @@ const hhmm = iso => { const d = iso ? new Date(iso) : new Date(); return d.toLoc
 const dayChip = iso => { const d = iso ? new Date(iso) : new Date(), n = Math.round((today() - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return n === 0 ? "Hoy" : n === 1 ? "Ayer" : d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }); };
 function chatHead(r, busy) {
   const d = pd(r.date);
-  return `${IC.avatar}<span class="cnm"><b>Coach</b><span>${busy ? "escribiendo…" : `Tu salida del ${DAYS[d.getDay()].toLowerCase()} ${d.getDate()}`}</span></span>`;
+  return `${IC.avatar}<span class="cnm"><b>Coach</b><span${S.paused && !busy ? ' class="amb"' : ""}>${busy ? "escribiendo…" : S.paused ? "En pausa" : `Tu salida del ${DAYS[d.getDay()].toLowerCase()} ${d.getDate()}`}</span></span>`;
 }
 function chatView(r) { return `<div class="chatlog" id="chatlog" aria-live="polite"></div><div id="chatfoot"></div>`; }
 function paintChat(r) {
@@ -851,11 +857,12 @@ function paintChat(r) {
   const c = CHAT[r.id] ||= { messages: [], questions: 0 }, max = chatMax(), left = Math.max(0, max - c.questions);
   $("#st").innerHTML = chatHead(r, c.busy);
   const d = pd(r.date), first = (c.messages || [])[0]?.at;
-  const bub = (m) => `<div class="msg ${m.role === "user" ? "me" : "co"}">${m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : md(m.content).replace(/\n/g, "<br>")}<span class="tm">${hhmm(m.at)}${m.role === "user" ? IC.seen : ""}</span></div>`;
+  const bub = (m) => `<div class="msg ${m.role === "user" ? "me" : "co"}">${m.role === "user" ? esc(m.content).replace(/\n/g, "<br>") : md(m.content).replace(/\n/g, "<br>")}<span class="tm">${m.failed ? '<span class="noans">Sin respuesta</span>' : hhmm(m.at) + (m.role === "user" ? IC.seen : "")}</span></div>`;
   log.innerHTML = `<span class="sys">${dayChip(first)}</span>
     <span class="sys warn">Hablamos de tu ${esc(r.title || "salida")} del ${DAYS[d.getDay()].toLowerCase()} ${d.getDate()}. Cada salida incluye ${max} preguntas al Coach.</span>`
     + bub({ role: "assistant", content: "Pregúntame lo que quieras de esta salida: cómo la hiciste, qué cambiarías o cómo encaja en tu semana.", at: first })
     + (c.messages || []).map(bub).join("")
+    + (c.failed && !c.busy ? `<div class="pausebox">${CLOCK}<span>El coach no puede responder ahora.</span></div><div class="retryw"><button class="btn" id="chat-retry">Reintentar</button></div>` : "")
     + (c.busy ? `<div class="msg co typing" aria-label="El Coach está escribiendo"><i></i><i></i><i></i></div>` : "")
     + (!c.busy && c.questions && left > 0 && left <= 2 ? `<span class="sys">Te ${left === 1 ? "queda 1 pregunta" : `quedan ${left} preguntas`} sobre esta salida</span>` : "");
   if (left === 0 && !c.busy) {
@@ -874,6 +881,7 @@ function paintChat(r) {
     const ch = foot.querySelector(".chips"); if (ch && c.questions) ch.remove();
     $("#chat-send").disabled = !!c.busy; $("#chat-text").readOnly = !!c.busy;
   }
+  const rb = $("#chat-retry"); if (rb) rb.onclick = () => { const t = c.failed; c.messages = (c.messages || []).filter(m => !m.failed); c.failed = null; const box = $("#chat-text"); if (box && t) { box.value = t; $("#chat-send").click(); } else paintChat(r); };
   const sc = $("#sscroll"); requestAnimationFrame(() => sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }));
 }
 function wireChat(r) {
@@ -887,17 +895,19 @@ function wireChat(r) {
     const c = CHAT[r.id] ||= { messages: [], questions: 0 }, text = ta.value.trim();
     if (c.busy) return;
     if (text.length < 2) { err.textContent = "Escribe tu pregunta."; ta.focus(); return; }
+    if (c.failed) { c.messages = (c.messages || []).filter(m => !m.failed); c.failed = null; }
     c.busy = true; c.messages = [...(c.messages || []), { role: "user", content: text, at: new Date().toISOString() }]; ta.value = ""; store.del(key); grow(); ta.blur(); paintChat(r);
     const res = await callFn("chat", { ride_id: r.id, text });
     c.busy = false;
     if (res.ok) { c.messages.push({ role: "assistant", content: res.reply, at: new Date().toISOString() }); c.questions = res.questions; if (res.max) S.chatMax = res.max; }
+    else if (res.error === "pausa") { c.messages[c.messages.length - 1].failed = true; c.failed = text; S.paused = true; }
     else {
       c.messages.pop();
       if (res.error === "limite_chat") { c.questions = res.questions || chatMax(); if (res.max) S.chatMax = res.max; }
       else { const box = $("#chat-text"); if (box) { box.value = text; store.set(key, text); } }
     }
     paintChat(r);
-    if (!res.ok && res.error !== "limite_chat") { const e2 = $("#chat-err"); if (e2) e2.textContent = limitMsg(res, "mensajes al Coach") || { no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu pregunta sigue escrita." }[res.error] || `El Coach no ha podido responder ahora (${res.error || "error"}). Inténtalo otra vez.`; }
+    if (!res.ok && res.error !== "limite_chat" && res.error !== "pausa") { const e2 = $("#chat-err"); if (e2) e2.textContent = limitMsg(res, "mensajes al Coach") || { no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu pregunta sigue escrita." }[res.error] || `El Coach no ha podido responder ahora (${res.error || "error"}). Inténtalo otra vez.`; }
   };
   btn.onclick = send;
   ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) { e.preventDefault(); send(); } };
@@ -915,6 +925,7 @@ function analysisV1(r) {
 }
 function feedbackHTML(r) {
   if (r.status === "analizada") return "";
+  if (r.status === "en_cola") return `<section class="card"><p class="pausebox">${CLOCK}<span>En cola. El coach la analizará en cuanto vuelva.</span></p>${r.feedback?.text ? `<p class="small muted"><strong>Lo que contaste:</strong> ${esc(r.feedback.text)}</p>` : ""}</section>`;
   const pend = r.status !== "analizada";
   const hist = r.status === "historial";
   const qs = ["¿Solo o en grupo? Si fue en grupo, ¿quién marcó el ritmo?", "Piernas y cabeza de 1 a 5, y esfuerzo de 1 a 10.", "¿Algo fuera de lo normal? Catarro, dolor, mal sueño, estrés, poca comida, calor."];
@@ -984,7 +995,7 @@ function detailView(r) {
   const others = (r.insights || []).filter(x => !(r.climbs || []).some(c => x.includes(c.climb))).filter(x => !(m.pacing_meaningful === false && x.startsWith("**Resistencia")));
   const q = m.quarters_np || [], qmx = Math.max(...q, 200);
   return `<header style="display:flex;flex-direction:column;gap:6px"><p class="eyebrow">${DAYS[d.getDay()]} ${d.getDate()} de ${MON[d.getMonth()]} · ${m.discipline === "mtb" ? "MTB" : "Carretera"}</p>
-    <h1>${esc(r.title || "Salida")}</h1><div class="row"><span class="pill ${(PILL[r.status] || PILL.pendiente)[0]}">${{ pendiente: "Pendiente de feedback", analizada: "Analizada", historial: "Historial" }[r.status] || "Pendiente de feedback"}</span>${p ? `<span class="muted small">Plan: ${esc(p.tipo)}</span>` : ""}</div></header>
+    <h1>${esc(r.title || "Salida")}</h1><div class="row"><span class="pill ${(PILL[r.status] || PILL.pendiente)[0]}">${{ pendiente: "Pendiente de feedback", en_cola: CLOCK + "En cola", analizada: "Analizada", historial: "Historial" }[r.status] || "Pendiente de feedback"}</span>${p ? `<span class="muted small">Plan: ${esc(p.tipo)}</span>` : ""}</div></header>
   ${m.route?.length > 1 ? `<section class="card map"><div id="rmap" role="img" aria-label="Mapa de la ruta"></div></section>` : ""}
   <div class="stats">
     <div class="stat"><b>${m.km ?? "–"} km</b><span>distancia</span></div><div class="stat"><b>${m.elev_m ?? "–"} m</b><span>desnivel</span></div>
@@ -1286,6 +1297,7 @@ async function refresh() {
 }
 // Mensaje para los límites de uso del coach.
 function limitMsg(res, what) {
+  if (res.error === "pausa" || /credit|balance|billing/i.test(res.detail || "")) { S.paused = true; return "Coach en pausa: no puede responder ahora. Inténtalo más tarde."; }
   if (res.error === "limite_dia") return `Has llegado al máximo de ${what} de hoy (${res.max}). Mañana puedes seguir.`;
   if (res.error === "limite_global" || /usage limits|spend_limit/i.test(res.detail || "")) return "El coach está descansando: se ha llegado al uso previsto del grupo por ahora. Avisa a Manu.";
   return null;
@@ -1433,6 +1445,11 @@ function wireFeedback(r) {
     live.innerHTML = `<div class="thinking"><i></i><i></i><i></i><span>El coach está leyendo tu salida…</span></div>`;
     const res = await callFn("analyze", { ride_id: r.id, text });
     wireFeedback.busy = false; send.disabled = false; ta.readOnly = false; ta.classList.remove("locked"); if (mic) mic.disabled = false;
+    if (!res.ok && res.error === "pausa" && res.queued) {
+      live.innerHTML = ""; S.paused = true; store.del("coach-draft-" + r.id);
+      try { await loadAll(); } catch {}
+      render(); renderSheet(); toast("Coach en pausa. Tu salida queda en cola y se analizará sola."); return;
+    }
     if (!res.ok) {
       live.innerHTML = "";
       err.textContent = limitMsg(res, "análisis") || { falta_clave: "El análisis aún no está configurado. Avisa a Manu.", no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu texto sigue guardado; inténtalo en un momento." }[res.error] || `No se pudo analizar ahora (${res.error || "error"}). Tu texto sigue guardado; inténtalo otra vez.`;
@@ -1778,7 +1795,7 @@ function planView() {
   const items = calItems(sel), sd = pd(sel);
   const detail = items.length ? items.map(o => {
     if (o.k === "str") return `<button class="calit" data-strength="${o.x.id}"><span class="tagc t-str">Fuerza</span><b>${esc(o.x.kind)}</b><span class="muted small">${o.x.minutes} min</span></button>`;
-    if (o.k === "ride") { const r = o.x, m = r.metrics || {}; return `<button class="calit" data-ride="${r.id}"><span class="tagc ${r.status === "pendiente" ? "t-pend" : "t-ok"}">${r.status === "pendiente" ? "Pendiente" : "Analizada"}</span><b>${esc(r.title || "Salida")}</b><span class="muted small">${m.km != null ? dec(m.km, 1) : "–"} km · ${esc(m.moving || "")}</span></button>`; }
+    if (o.k === "ride") { const r = o.x, m = r.metrics || {}; return `<button class="calit" data-ride="${r.id}"><span class="tagc ${r.status === "analizada" || r.status === "historial" ? "t-ok" : "t-pend"}">${r.status === "pendiente" ? "Pendiente" : r.status === "en_cola" ? "En cola" : "Analizada"}</span><b>${esc(r.title || "Salida")}</b><span class="muted small">${m.km != null ? dec(m.km, 1) : "–"} km · ${esc(m.moving || "")}</span></button>`; }
     const p = o.x, s = p.entreno ? { date: sel, tipo: p.tipo, entreno: p.entreno, icu_event: p.icu_event, week: iso(monday(sd)) } : null;
     return `<div class="calit plain"><span class="tagc ${o.k === "plan" ? "t-plan" : o.k === "miss" ? "t-miss" : "t-ok"}">${o.k === "plan" ? "Prevista" : o.k === "miss" ? "No hecha" : "Entreno"}</span><b>${esc(p.tipo)}</b>${p.duracion ? `<span class="muted small">${esc(p.duracion)}</span>` : ""}${s ? woChart(s.entreno) + `<div style="margin-top:8px">${woActions(s)}</div>` : ""}</div>`;
   }).join("") : `<p class="muted small" style="margin:0">Sin actividad.</p>`;
