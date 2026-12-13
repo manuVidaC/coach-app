@@ -7,7 +7,8 @@ repo = pathlib.Path(sys.argv[1])
 here = pathlib.Path(__file__).parent
 out = repo / "beta"
 out.mkdir(exist_ok=True)
-VERSION = "1.12.0-prueba"
+import time
+VERSION = "1.12.0-prueba." + time.strftime("%m%d%H%M")  # cambia en cada publicación para que Safari no use una copia vieja
 
 js = (repo / "app.js").read_text()
 def rep(a, b, count=1):
