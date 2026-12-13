@@ -14,7 +14,7 @@ function dayPlan(k) {
 const isRest = d => !d || /descanso/i.test(d.tipo || "");
 function nextSession() {
   const td = iso(today());
-  for (let i = 0; i < 14; i++) { const k = iso(addD(today(), i)); const d = dayPlan(k); if (d && !isRest(d) && d.from !== "hecho" && !(k === td && S.rides.some(r => r.date === k))) return k; }
+  for (let i = 0; i < 14; i++) { const k = iso(addD(today(), i)); if (S.avail?.[iso(monday(pd(k)))]?.days?.[k]?.lv === 0) continue; const d = dayPlan(k); if (d && !isRest(d) && d.from !== "hecho" && !(k === td && S.rides.some(r => r.date === k))) return k; }
   return null;
 }
 function relDay(k) {
@@ -133,7 +133,9 @@ function weekView() {
   const past = Object.keys(S.weeks).filter(k => k < w.key).sort().slice(-7).map(k => ({ k, load: S.weeks[k].load || 0 }));
   past.push({ k: w.key, load: w.load, cur: 1 });
   const mx = Math.max(t.load * 1.15, ...past.map(p => p.load));
-  return `${importCard()}
+  const pushCard = standalone && "PushManager" in window && Notification.permission === "default"
+    ? `<section class="card"><h3>Activa los avisos</h3><p class="muted">Te aviso cuando sincronices una salida, para que me cuentes cómo fue.</p><button class="btn primary" id="push-on">Activar avisos</button></section>` : "";
+  return `${importCard()}${pushCard}
   <section class="card wk2">
     <div class="whead2"><h2>Tu semana</h2><span id="wrange">${rangeTxt(w, wk)}</span></div>
     ${stripHTML(w)}
