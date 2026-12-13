@@ -602,3 +602,14 @@ a.btn{text-decoration:none;color:var(--fg)}
 .retryw{display:flex;justify-content:center;margin:18px 0 6px}
 .cnm .amb{color:var(--sun)}
 .noans{color:var(--sun);font-weight:600}
+
+/* Grupeta: subidas del club arriba y tú en el listado (v1.13.2) */
+button.card.clubc{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;width:100%;text-align:left;font:inherit;color:inherit;padding:16px;border:1px solid color-mix(in srgb,var(--sun) 45%,transparent);background:linear-gradient(135deg,var(--sun-soft),var(--card,#17201d) 75%)}
+.clubc .ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--sun) 20%,transparent);color:var(--sun)}
+.clubc .ico svg{width:24px;height:24px}
+button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.clubc .t{font-family:var(--display);font-weight:600;font-size:22px;line-height:1.1}
+.clubc .m{color:var(--muted);font-size:14px}.clubc .m b{color:var(--sun)}
+.clubc .chev{color:var(--sun);font-size:24px}
+.mrow.me{background:color-mix(in srgb,var(--pine-soft) 55%,transparent)}
+.youtag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--pine-soft);color:var(--pine);font-size:12px;font-weight:600;vertical-align:2px}

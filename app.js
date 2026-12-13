@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.13.1";
+const VERSION = "1.13.2";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1077,7 +1077,7 @@ function lastRide(m) {
   return r ? `${esc(dshort(r.date))} · ${esc(r.title || "Salida")}` : m.salidas ? "Sin salidas recientes" : "Prefiere no mostrar sus salidas";
 }
 function memberRow(m) {
-  return `<button class="mrow" data-member="${esc(m.id)}">${avatarHTML(m.name, m.avatar, 44)}<div class="mtxt"><p class="t">${esc(m.me ? "Tú" : m.name)}</p><p class="m">${lastRide(m)}</p></div><span class="chev">›</span></button>`;
+  return `<button class="mrow${m.me ? " me" : ""}" data-member="${esc(m.id)}">${avatarHTML(m.name, m.avatar, 44)}<div class="mtxt"><p class="t">${esc(m.name)}${m.me ? ` <span class="youtag">Tú</span>` : ""}</p><p class="m">${lastRide(m)}</p></div><span class="chev">›</span></button>`;
 }
 function memberDetail(m) {
   const w = m.semana, c = S.community;
@@ -1095,14 +1095,17 @@ function climbCard(c) {
 function groupView() {
   const c = S.community;
   if (!c) return `<header><p class="eyebrow">Tikismikis</p><h1>Grupeta</h1></header><div class="empty">Cargando la grupeta…</div>`;
-  const me = c.members.find(m => m.me), others = c.members.filter(m => !m.me)
-    .sort((a, b) => String(b.salidas?.[0]?.date || "").localeCompare(String(a.salidas?.[0]?.date || "")));
+  // Todos en un solo listado (tú incluido), por la salida más reciente.
+  const all = [...c.members].sort((a, b) => String(b.salidas?.[0]?.date || "").localeCompare(String(a.salidas?.[0]?.date || "")));
+  // Subidas del club arriba, con tu mejor puesto como gancho.
+  let best = null;
+  (c.subidas || []).forEach(x => { const i = x.riders.findIndex(r => r.me); if (i >= 0 && (!best || i < best.pos - 1)) best = { pos: i + 1, name: x.name }; });
+  const climbs = c.subidas?.length ? `<button class="card clubc" data-open="subidas"><span class="ico">${ICON.trophy}</span><span class="mtxt"><span class="t">Subidas del club</span><span class="m">${best ? `Eres <b>${best.pos}.º</b> en ${esc(best.name)}` : `${c.subidas.length} subida${c.subidas.length === 1 ? "" : "s"} con tiempos de la grupeta`}</span></span><span class="chev">›</span></button>` : "";
   return `<header><p class="eyebrow">Tikismikis · fase Beta</p><h1>Grupeta</h1></header>
-  ${me ? `<section class="card list">${memberRow(me)}</section>` : ""}
-  ${!c.decided ? `<p class="muted small" style="margin:-4px 4px 0">Se ve tu semana, tus salidas y tus subidas. <button class="link inline" data-open="compartir">Elegir qué mostrar</button></p>` : ""}
-  <h2 class="sect">${others.length} compañero${others.length === 1 ? "" : "s"}</h2>
-  ${others.length ? `<section class="card list">${others.map(memberRow).join("")}</section>` : `<div class="empty">Cuando entren más compañeros, aparecerán aquí.</div>`}
-  ${c.subidas.length ? `<section class="card list"><button class="mrow" data-open="subidas"><span class="ico cup">${ICON.trophy}</span><div class="mtxt"><p class="t">Subidas del club</p><p class="m">Tiempos de la grupeta en ${c.subidas.length} subida${c.subidas.length === 1 ? "" : "s"}</p></div><span class="chev">›</span></button></section>` : ""}`;
+  ${climbs}
+  <h2 class="sect">${all.length} ciclista${all.length === 1 ? "" : "s"}</h2>
+  <section class="card list">${all.map(memberRow).join("")}</section>
+  ${!c.decided ? `<p class="muted small" style="margin:-4px 4px 0">Se ve tu semana, tus salidas y tus subidas. <button class="link inline" data-open="compartir">Elegir qué mostrar</button></p>` : ""}`;
 }
 
 /* ---------- Uso de la fase Beta (solo Manu) ---------- */
