@@ -55,7 +55,7 @@
 .nsteps summary::after{content:' ›'}
 .nsteps[open] summary::after{content:' ⌄'}
 .nsteps ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
-.warnline{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--sun-soft);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}
+.warnline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;background:var(--sun-soft);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}
 .warnline .link{color:var(--sun);font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips span{font-size:13px;padding:5px 10px;border-radius:14px;border:1px solid var(--line)}
@@ -67,24 +67,28 @@
 .av2{width:40px;height:40px;border-radius:50%;background:var(--pine-soft);border:1.5px solid var(--pine);display:grid;place-items:center;color:var(--pine)}
 .askbody{display:none;flex-direction:column;gap:10px;padding:0 14px 14px}
 .ask2.open .askbody{display:flex}
-.dleg2{display:flex;align-items:center;gap:6px;margin:0 0 4px}
+.dleg2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 4px}
+.dlg{display:inline-flex;align-items:center;gap:5px}
 .dleg2 svg{color:var(--pine)}
 .wsep{margin:14px 0 6px}
-.drow{display:grid;grid-template-columns:36px minmax(0,1fr) 46px;gap:8px;align-items:center;margin-bottom:6px}
+.drow{display:grid;grid-template-columns:46px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:6px}
 .drow.past{opacity:.45}
-.drow .dl{display:flex;flex-direction:column;line-height:1.1}
+.drow .dl{white-space:nowrap;line-height:1.1}
 .drow .dl span{font-size:12px;color:var(--muted)}
 .drow .dl b{font-size:16px}
-.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:2px}
-.seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.seg{display:grid;grid-template-columns:.7fr repeat(4,minmax(0,1fr));gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:2px}
+.seg button{min-width:0;padding:0;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .seg button.on{background:var(--pine);color:#fff}
 .seg button.on.v0{background:var(--faint);color:var(--bg)}
-.gbtn{width:46px;height:44px;border-radius:11px;border:1.5px solid var(--line);background:var(--bg);color:var(--faint);display:grid;place-items:center;cursor:pointer}
+.seg button.on.vu{background:var(--line);color:var(--fg)}
+.gbtn{width:44px;height:44px;border-radius:11px;border:1.5px solid var(--line);background:var(--bg);color:var(--faint);display:grid;place-items:center;cursor:pointer}
 .gbtn.on{border-color:var(--pine);background:var(--pine-soft);color:var(--pine)}
 .gbtn svg{width:26px;height:12px}
-.dacts{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg);margin-top:8px}
+.dspace{height:96px}
+.dacts{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .betabar{font-size:12px;text-align:center;padding:6px;background:var(--sun-soft);color:var(--sun);border-radius:10px}
-.warnline>span{flex:1;min-width:0}
+.warnline>span{flex:1 1 140px;min-width:0}
+.warnline .link{white-space:nowrap}
 .warnline .link{flex:none}
 /* Ventana «Salida nueva» */
 .nrm{position:absolute;inset:0;z-index:20;pointer-events:none}
@@ -120,7 +124,8 @@
 .calleg span{display:inline-flex;align-items:center;gap:5px}
 .calday{gap:10px}
 .calit{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);padding:10px 0 0;background:none;color:var(--fg);font:inherit;cursor:pointer}
-.calit.plain{cursor:default}
+.calit.plain{cursor:default;align-items:stretch}
+.calit.plain>.tagc,.calit.plain>b,.calit.plain>span{align-self:flex-start}
 .calit b{font-size:16px}
 .tagc{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px}
 .t-ok{background:var(--pine-soft);color:var(--pine)}.t-pend{background:var(--sun-soft);color:var(--sun)}.t-plan{border:1px solid var(--pine);color:var(--pine)}.t-miss{background:var(--line);color:var(--muted)}.t-str{background:color-mix(in srgb,#8fb0ff 22%,transparent);color:#8fb0ff}

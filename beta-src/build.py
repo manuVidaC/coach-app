@@ -27,6 +27,10 @@ rep('const VERSION = "1.11.0";', f'const VERSION = "{VERSION}";')
 rep('if ((isIOS || isAndroid) && !standalone && !store.get("coach-skip-install", 0)) showInstall(); else showLogin();', "showLogin();")
 # Avisos: siguen llegando a la app normal; aquí no se registran para no duplicarlos.
 rep("async function enablePush() {", 'async function enablePush() { toast("En la versión de prueba los avisos siguen en tu app normal."); return false;')
+# Tras replanificar: cierra la hoja de días y lleva a la siguiente sesión.
+rep('try { await loadAll(); } catch {} render(); toast("Semana replanificada");', 'try { await loadAll(); } catch {} S.selDay = null; if (location.hash === "#dias") history.back(); render(); toast("Semana replanificada"); setTimeout(() => $("#next")?.scrollIntoView({ behavior: "smooth", block: "start" }), 450);')
+# «Añadir algo más» sobra en salidas analizadas: para eso está «Habla con el coach».
+rep("function feedbackHTML(r) {", 'function feedbackHTML(r) {\n  if (r.status === "analizada") return "";')
 # Hoja de días dentro del router de hojas.
 rep('  } else if (h.startsWith("c-")) {', '  } else if (h === "dias") {\n    $("#st").textContent = "¿Qué días puedes entrenar?"; $("#back-l").textContent = "Volver"; sc.innerHTML = daysSheet();\n  } else if (h.startsWith("c-")) {')
 rep("wireAsk(); wireStrip();", "wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400);")

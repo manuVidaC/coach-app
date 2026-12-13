@@ -594,7 +594,7 @@ document.addEventListener("click", async e => {
     rp.disabled = true; rp.innerHTML = `<span class="spin"></span> El coach está planificando tu semana…`;
     const res = await callFn("replan", { week_start: key, today: iso(today()) });
     if (!res.ok) { rp.disabled = false; rp.innerHTML = label; toast(limitMsg(res, "pregunta") || (res.error === "red" ? "Sin conexión." : "No se ha podido planificar. Inténtalo en un rato.")); return; }
-    try { await loadAll(); } catch {} render(); toast("Semana replanificada");
+    try { await loadAll(); } catch {} S.selDay = null; if (location.hash === "#dias") history.back(); render(); toast("Semana replanificada"); setTimeout(() => $("#next")?.scrollIntoView({ behavior: "smooth", block: "start" }), 450);
   }
 });
 function weekView() {
@@ -914,6 +914,7 @@ function analysisV1(r) {
   ${r.feedback?.text ? `<p class="small muted"><strong>Lo que contaste:</strong> ${esc(r.feedback.text)}</p>` : ""}</section>`;
 }
 function feedbackHTML(r) {
+  if (r.status === "analizada") return "";
   const pend = r.status !== "analizada";
   const hist = r.status === "historial";
   const qs = ["¿Solo o en grupo? Si fue en grupo, ¿quién marcó el ritmo?", "Piernas y cabeza de 1 a 5, y esfuerzo de 1 a 10.", "¿Algo fuera de lo normal? Catarro, dolor, mal sueño, estrés, poca comida, calor."];
@@ -1661,7 +1662,7 @@ function weekView() {
     ${stripHTML(w)}
     ${checksHTML(w)}
     <div class="load2"><div><span>Carga</span><span>${nf(w.load)} de ${nf(t.load)}</span></div><div class="meter" role="img" aria-label="Carga ${w.pct} % del objetivo"><div style="width:${Math.min(100, w.pct)}%"></div></div></div>
-    ${(() => { const k2 = [w.key, iso(addD(w.mon, 7))].find(weekDirty); if (!k2) return ""; const a = pd(k2); return `<div class="warnline"><span>Cambiaste días ${k2 === w.key ? "de esta semana" : "de la semana del " + a.getDate()}.</span><button class="link inline" id="replan" data-wk="${k2}">Replanificar</button></div>`; })()}
+    ${(() => { const k2 = [w.key, iso(addD(w.mon, 7))].find(weekDirty); if (!k2) return ""; const a = pd(k2); return `<div class="warnline"><span>Días cambiados${k2 === w.key ? "" : " (semana del " + a.getDate() + ")"}</span><button class="link inline" id="replan" data-wk="${k2}">Replanificar</button></div>`; })()}
     <button class="link inline mydays" data-open="dias">Mis días</button>
   </section>
   ${sessionCard(w)}
@@ -1680,8 +1681,9 @@ function daysSheet() {
   const rows = Array.from({ length: 14 }, (_, i) => {
     const d = addD(w0.mon, i), k = iso(d), x = S.avail?.[iso(monday(d))]?.days?.[k] || {}, pastd = k < td;
     const head = i % 7 === 0 ? `<p class="eyebrow wsep">Semana del ${d.getDate()} al ${addD(d, 6).getDate()} ${MON[addD(d, 6).getMonth()]}</p>` : "";
-    return head + `<div class="drow${pastd ? " past" : ""}"><span class="dl"><span>${DL[i % 7]}</span><b>${d.getDate()}</b></span>
-      <div class="seg" role="radiogroup" aria-label="${WDL[d.getDay()]} ${d.getDate()}">${["No", "Corta", "Media", "Larga"].map((l, v) => `<button role="radio" aria-checked="${x.lv === v}" class="${x.lv === v ? "on v" + v : ""}" data-lvset="${k}" data-v="${v}" ${pastd ? "disabled" : ""}>${l}</button>`).join("")}</div>
+    const cur = x.lv == null ? -1 : x.lv;
+    return head + `<div class="drow${pastd ? " past" : ""}"><span class="dl"><span>${DL[i % 7]}</span> <b>${d.getDate()}</b></span>
+      <div class="seg" role="radiogroup" aria-label="${WDL[d.getDay()]} ${d.getDate()}">${["?", "No", "Corta", "Media", "Larga"].map((l, j) => { const v = j - 1; return `<button role="radio" aria-checked="${cur === v}" ${v < 0 ? 'aria-label="Aún no lo sé"' : ""} class="${cur === v ? "on v" + (v < 0 ? "u" : v) : ""}" data-lvset="${k}" data-v="${v}" ${pastd ? "disabled" : ""}>${l}</button>`; }).join("")}</div>
       <button class="gbtn ${x.g && x.lv > 0 ? "on" : ""}" data-gset="${k}" aria-pressed="${!!(x.g && x.lv > 0)}" aria-label="Con la grupeta" ${pastd ? "disabled" : ""}>${GRP}</button></div>`;
   }).join("");
   const keys = [w0.key, iso(addD(w0.mon, 7))];
@@ -1691,11 +1693,11 @@ function daysSheet() {
     if (weekDirty(key)) return `<button class="btn primary block" id="replan" data-wk="${key}">${hasPlan(key) ? "Replanifica" : "Planifica"} ${i ? "la semana siguiente" : "esta semana"}</button>`;
     return "";
   }).join("");
-  return `<p class="muted small dleg2">Corta ≤ 1 h · Media 1,5–2 h · Larga 3 h+ · ${GRP} grupeta</p>${rows}<div class="dacts">${acts || `<p class="muted small" style="text-align:center">${keys.some(hasPlan) ? "Cambia algún día para replanificar." : "Marca al menos un día."}</p>`}</div>`;
+  return `<p class="muted small dleg2"><span>? sin decidir · Corta ≤1 h · Media 1,5–2 h · Larga 3 h+</span><span class="dlg">${GRP}grupeta</span></p>${rows}${acts ? `<div class="dspace"></div><div class="dacts">${acts}</div>` : `<p class="muted small" style="text-align:center;margin:14px 0">${keys.some(hasPlan) ? "Cambia algún día para replanificar." : "Marca al menos un día."}</p>`}`;
 }
 document.addEventListener("click", e => {
   const sel = e.target.closest?.("[data-sel]"); if (sel) { S.selDay = sel.dataset.sel; render(); return; }
-  const lv = e.target.closest?.("[data-lvset]"); if (lv && !lv.disabled) { const v = +lv.dataset.v; changeDay(lv.dataset.lvset, x => { x.lv = v; if (!v) x.g = false; }); return; }
+  const lv = e.target.closest?.("[data-lvset]"); if (lv && !lv.disabled) { const v = +lv.dataset.v; changeDay(lv.dataset.lvset, x => { if (v < 0) { delete x.lv; x.g = false; } else { x.lv = v; if (!v) x.g = false; } }); return; }
   const g = e.target.closest?.("[data-gset]"); if (g && !g.disabled) { changeDay(g.dataset.gset, x => { x.g = !x.g; if (x.g && !(x.lv > 0)) x.lv = 2; }); return; }
   if (e.target.closest?.("[data-asktoggle]")) { S.askOpen = !S.askOpen; $("#ask")?.classList.toggle("open", S.askOpen); if (S.askOpen) setTimeout(() => $("#ask-text")?.focus(), 50); return; }
   if (e.target.closest?.("[data-askfocus]")) { S.askOpen = true; const a = $("#ask"); if (a) { a.classList.add("open"); a.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("#ask-text")?.focus(), 350); } return; }
