@@ -498,7 +498,8 @@ a.btn{text-decoration:none;color:var(--fg)}
 .confetti i{position:absolute;top:-12px;width:7px;height:11px;border-radius:2px;animation:fall 2.6s linear 1 forwards;opacity:0}
 @keyframes fall{0%{transform:translateY(0) rotate(0);opacity:1}85%{opacity:1}100%{transform:translateY(160px) rotate(540deg);opacity:0}}
 .load2>div:first-child{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px}
-.mydays{align-self:flex-start;color:var(--pine);font-weight:600;font-size:14px}
+.mydays{align-self:flex-start;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px 0 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--pine) 55%,transparent);background:var(--pine-soft);color:var(--pine);font:600 14px Inter,sans-serif;cursor:pointer}
+.mydays:active{transform:scale(.97)}
 .next{border-color:var(--pine)}
 .nhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 8px}
 .dbig,.dbig2{font-family:var(--display,'Barlow Condensed'),sans-serif;font-weight:600;font-size:30px;line-height:1;color:var(--pine);margin:0}
