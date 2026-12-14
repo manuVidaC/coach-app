@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.13.3";
+const VERSION = "1.14.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -352,6 +352,7 @@ async function loadAll() {
     sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 70 * 864e5))),
   ]);
   if (p.error || r.error) throw p.error || r.error;
+  sb.from("ride_chats").select("ride_id,questions").then(({ data }) => { if (!data) return; S.chatted = new Set(data.filter(x => x.questions > 0).map(x => x.ride_id)); if (tab === "salidas" && $("#content") && !location.hash) render(); });
   S.profile = p.data; S.rides = r.data || []; S.weeks = {}; (w.data || []).forEach(x => (S.weeks[x.week_start] = x)); S.plan = pl.data?.data || null; S.strength = st.data || []; S.avail = {}; (av?.data || []).forEach(x => (S.avail[x.week_start] = x));
   saveCache();
   pauseCheck();
@@ -754,7 +755,17 @@ async function uploadFit(file) {
 // Archivo compartido desde otra app (Android): el service worker lo deja en caché y abre #subir.
 async function consumeShare() {
   try {
-    const c = await caches.open("coach-share"), m = await c.match("file"); if (!m) return;
+    const c = await caches.open("coach-share"), t = await c.match("text");
+    if (t) {
+      await c.delete("text");
+      const txt = (await t.text()).trim(); if (!txt) return;
+      store.set("coach-ask-draft", txt); S.askOpen = true;
+      if (location.hash) history.replaceState(null, "", location.pathname);
+      go("semana");
+      setTimeout(() => { const a = $("#ask"); if (a) { a.classList.add("open"); a.scrollIntoView({ behavior: "smooth", block: "center" }); const ta = $("#ask-text"); if (ta) { ta.value = txt; ta.focus(); } } }, 300);
+      return;
+    }
+    const m = await c.match("file"); if (!m) return;
     await c.delete("file");
     const name = decodeURIComponent(m.headers.get("x-name") || "salida.fit"), blob = await m.blob();
     if (location.hash !== "#subir") { history.pushState({ s: "subir", app: 1 }, "", "#subir"); }
@@ -763,6 +774,7 @@ async function consumeShare() {
   } catch {}
 }
 
+const CHATB = '<svg class="rchat" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Con conversación"><path d="M4 5h16v11H9l-5 4z"/></svg>';
 const PILL = { en_cola: ["cola", CLOCK + "En cola"], pendiente: ["pend", "Pendiente"], analizada: ["ok", "Analizada"], historial: ["hist", "Historial"] };
 function ridesView() {
   const pend = S.rides.filter(r => r.status === "pendiente").length;
@@ -772,7 +784,7 @@ function ridesView() {
     if (it.k === "b") { const x = it.x; return `<button class="ride blocked" data-blocked="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">${ICON.lock}${x.time ? "Salida de las " + esc(hm(x.time)) : "Salida"}</p><p class="m">No me llega · toca para desbloquear</p></div><span class="pill blk">${ICON.alert}Bloqueada</span></button>`; }
     if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride" data-strength="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · esfuerzo ${x.rpe}${z ? " · " + esc(z) : ""}</p></div><span class="pill str">Fuerza</span></button>`; }
     const r = it.x, m = r.metrics || {}, st = PILL[r.status] || PILL.pendiente;
-    return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="pill ${st[0]}">${st[1]}</span></button>`;
+    return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="rtail">${S.chatted?.has(r.id) ? CHATB : ""}<span class="pill ${st[0]}">${st[1]}</span></span></button>`;
   };
   return `<header class="row between" style="align-items:flex-end"><div><p class="eyebrow">${pend ? pend + " pendiente" + (pend > 1 ? "s" : "") + " de feedback" : "Todo analizado"}</p><h1>Salidas</h1></div><button class="btn primary addf" data-new-strength aria-label="Añadir sesión de fuerza"><span class="plus">+</span>${ICON.dumbbell} Fuerza</button></header>
   ${S.paused ? `<p class="pausebar">${CLOCK}<span>Coach en pausa. Analizará tus salidas al volver.</span></p>` : ""}${blockedCard()}${items.length ? `<div class="list">${items.map(row).join("")}</div>` : `<div class="empty">Aún no hay salidas. Sincroniza una desde el Karoo y tira hacia abajo para buscarla.</div>`}`;
@@ -846,12 +858,13 @@ function chatEntry(r) {
   const c = CHAT[r.id], ms = (c?.messages || []).filter(m => !m.failed), last = ms[ms.length - 1];
   if (!last) return `<button class="btn block chatbtn" data-chat="${esc(r.id)}">${IC.chat}Habla con el Coach</button>`;
   const closed = (c.questions || 0) >= chatMax();
+  const seen = store.get("chat-seen-" + r.id, ""), unread = last.role === "assistant" && seen && last.at > seen;
   const lock = closed ? '<svg class="crlock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cerrada"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : "";
-  return `<button class="chatrow2${closed ? " closed" : ""}" data-chat="${esc(r.id)}" aria-label="Abrir tu conversación con el Coach">
+  return `<button class="chatrow2${closed ? " closed" : ""}${unread ? " unread" : ""}" data-chat="${esc(r.id)}" aria-label="Abrir tu conversación con el Coach${unread ? ", respuesta sin leer" : ""}">
     <span class="av2" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 3h6v4.5h-3.5l-2 2v-2H15z"/></svg></span>
     <span class="crt"><span class="cr1"><span class="crn"><b>Coach</b>${lock}</span><span class="crtm">${chatWhen(last.at)}</span></span>
     <span class="crpv">${last.role === "user" ? '<span class="crwho">Tú:</span> ' : ""}${esc(plainTxt(last.content))}</span></span>
-    <svg class="crgo" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+    ${unread ? '<span class="crdot" aria-hidden="true"></span>' : `<svg class="crgo" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`}</button>`;
 }
 // Mira si la salida ya tiene conversación (sin abrir el chat) y cambia el botón por la fila.
 async function peekChat(r) {
@@ -910,6 +923,7 @@ function paintChat(r) {
     $("#chat-send").disabled = !!c.busy; $("#chat-text").readOnly = !!c.busy;
   }
   const rb = $("#chat-retry"); if (rb) rb.onclick = () => { const t = c.failed; c.messages = (c.messages || []).filter(m => !m.failed); c.failed = null; const box = $("#chat-text"); if (box && t) { box.value = t; $("#chat-send").click(); } else paintChat(r); };
+  const lastAt = (c.messages || []).filter(m => !m.failed).slice(-1)[0]?.at; if (lastAt && !c.busy) store.set("chat-seen-" + r.id, lastAt);
   const sc = $("#sscroll"); requestAnimationFrame(() => sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }));
 }
 function wireChat(r) {
@@ -927,7 +941,7 @@ function wireChat(r) {
     c.busy = true; c.messages = [...(c.messages || []), { role: "user", content: text, at: new Date().toISOString() }]; ta.value = ""; store.del(key); grow(); ta.blur(); paintChat(r);
     const res = await callFn("chat", { ride_id: r.id, text });
     c.busy = false;
-    if (res.ok) { c.messages.push({ role: "assistant", content: res.reply, at: new Date().toISOString() }); c.questions = res.questions; if (res.max) S.chatMax = res.max; }
+    if (res.ok) { c.messages.push({ role: "assistant", content: res.reply, at: new Date().toISOString() }); c.questions = res.questions; if (res.max) S.chatMax = res.max; (S.chatted ||= new Set()).add(r.id); }
     else if (res.error === "pausa") { c.messages[c.messages.length - 1].failed = true; c.failed = text; S.paused = true; }
     else {
       c.messages.pop();

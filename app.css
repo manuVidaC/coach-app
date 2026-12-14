@@ -373,9 +373,14 @@ textarea.locked{opacity:.55;pointer-events:none}
 .chatrow2 .crn{display:inline-flex;align-items:center;gap:6px}
 .chatrow2 .crlock{color:var(--muted);align-self:center}
 .chatrow2 .crtm{font-size:12px;color:var(--muted);white-space:nowrap}
-.chatrow2 .crpv{font-size:14px;line-height:1.4;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatrow2 .crpv{font-size:14px;line-height:1.4;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .chatrow2 .crwho{color:var(--pine);font-weight:600}
 .chatrow2 .crgo{color:var(--pine)}
+.chatrow2.unread .crtm{color:var(--pine);font-weight:600}
+.chatrow2.unread .crpv{color:var(--fg)}
+.chatrow2 .crdot{width:10px;height:10px;border-radius:50%;background:var(--pine);justify-self:center}
+.ride .rtail{display:flex;align-items:center;gap:8px}
+.ride .rchat{color:var(--pine);flex:none}
 .wmod{border-color:var(--pine)}
 .wmod .big{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
 .wmod .bn{font-size:50px;line-height:1;margin:0}

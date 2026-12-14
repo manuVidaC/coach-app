@@ -1,5 +1,5 @@
 // Service worker: arranque instantáneo (shell en caché) y avisos.
-const CACHE = "coach-v1.13.3";
+const CACHE = "coach-v1.14.0";
 const SHELL = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "img/splash.jpg", "img/bg.jpg", "img/shield.png", "icons/icon-64.png", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
@@ -12,6 +12,11 @@ self.addEventListener("fetch", e => {
       try {
         const fd = await e.request.formData(), f = fd.get("file");
         if (f && f.size) await (await caches.open("coach-share")).put("file", new Response(f, { headers: { "x-name": encodeURIComponent(f.name || "salida.fit"), "Content-Type": f.type || "application/octet-stream" } }));
+        else {
+          // Texto compartido (p. ej. una convocatoria de WhatsApp): se abre «Cuéntale al coach» con el texto puesto.
+          const t = [fd.get("title"), fd.get("text")].filter(x => typeof x === "string" && x.trim()).join("\n").trim();
+          if (t) { await (await caches.open("coach-share")).put("text", new Response(t, { headers: { "Content-Type": "text/plain; charset=utf-8" } })); return Response.redirect(new URL("./", self.registration.scope).href, 303); }
+        }
       } catch (_) { /* sin archivo: se abre igual */ }
       return Response.redirect(new URL("./#subir", self.registration.scope).href, 303);
     })());
