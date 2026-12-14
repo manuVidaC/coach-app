@@ -366,6 +366,16 @@ textarea.locked{opacity:.55;pointer-events:none}
 .pt .ic.corregir{background:var(--hot-soft);color:var(--hot)}.pt .ic.tip{background:var(--sun-soft);color:var(--sun)}
 .chatbtn{border:1.5px solid var(--pine);color:var(--pine);font-weight:600;width:100%}
 .chatbtn .muted{font-weight:400}
+.chatrow2{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;gap:12px;align-items:center;width:100%;padding:12px 12px 12px 14px;border:1.5px solid var(--pine);border-radius:16px;background:var(--card);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.chatrow2.closed{border-color:var(--line)}
+.chatrow2 .crt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.chatrow2 .cr1{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.chatrow2 .crn{display:inline-flex;align-items:center;gap:6px}
+.chatrow2 .crlock{color:var(--muted);align-self:center}
+.chatrow2 .crtm{font-size:12px;color:var(--muted);white-space:nowrap}
+.chatrow2 .crpv{font-size:14px;line-height:1.4;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatrow2 .crwho{color:var(--pine);font-weight:600}
+.chatrow2 .crgo{color:var(--pine)}
 .wmod{border-color:var(--pine)}
 .wmod .big{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
 .wmod .bn{font-size:50px;line-height:1;margin:0}

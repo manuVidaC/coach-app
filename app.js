@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.13.2";
+const VERSION = "1.13.3";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -829,10 +829,38 @@ function analysisHTML(r) {
   return `<section class="card an"><div class="row"><span class="verd ${tone}">${esc(a.veredicto?.etiqueta || "Analizada")}</span><span class="muted small">Lectura del coach · ${a.at ? new Date(a.at).toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : ""}</span></div>
     <h2 class="tit">${md(a.titular)}</h2>
     <div class="pts">${(a.puntos || []).map(x => `<div class="pt"><span class="ic ${esc(x.tipo)}">${IC[x.tipo] || IC.bien}</span><p>${x.tipo === "tip" ? "<strong>Tip:</strong> " : ""}${md(x.texto)}</p></div>`).join("")}</div></section>
-  <button class="btn block chatbtn" data-chat="${esc(r.id)}">${IC.chat}Habla con el Coach <span class="muted">(chat)</span></button>
+  <div id="chatentry" data-rid="${esc(r.id)}">${chatEntry(r)}</div>
   ${a.entreno ? entrenoHTML(a.entreno) : ""}
   ${p?.tipo ? `<button class="nextln" data-gosem><span><span class="eyebrow">${p.fecha ? whenTxt(p.fecha) : "Próxima sesión"}</span><b>${esc(p.tipo)}${p.duracion ? ` · ${esc(p.duracion)}` : ""}</b>${p.detalle ? `<span class="muted small">${esc(p.detalle)}</span>` : ""}</span><span class="go">Tu semana ›</span></button>` : ""}
   ${r.feedback?.text ? `<p class="small muted"><strong>Lo que contaste:</strong> ${esc(r.feedback.text)}</p>` : ""}`;
+}
+
+// Entrada al chat en la salida: sin conversación, botón; con conversación, fila tipo WhatsApp con el último mensaje.
+const plainTxt = t => String(t || "").replace(/\*\*|__|[*_`#>]/g, "").replace(/\s+/g, " ").trim();
+function chatWhen(iso) {
+  if (!iso) return "";
+  const d = new Date(iso), n = Math.round((today() - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return n === 0 ? hhmm(iso) : n === 1 ? "ayer" : n < 7 ? DAYS[d.getDay()] + " " + d.getDate() : d.getDate() + " " + MON[d.getMonth()];
+}
+function chatEntry(r) {
+  const c = CHAT[r.id], ms = (c?.messages || []).filter(m => !m.failed), last = ms[ms.length - 1];
+  if (!last) return `<button class="btn block chatbtn" data-chat="${esc(r.id)}">${IC.chat}Habla con el Coach</button>`;
+  const closed = (c.questions || 0) >= chatMax();
+  const lock = closed ? '<svg class="crlock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cerrada"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : "";
+  return `<button class="chatrow2${closed ? " closed" : ""}" data-chat="${esc(r.id)}" aria-label="Abrir tu conversación con el Coach">
+    <span class="av2" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 3h6v4.5h-3.5l-2 2v-2H15z"/></svg></span>
+    <span class="crt"><span class="cr1"><span class="crn"><b>Coach</b>${lock}</span><span class="crtm">${chatWhen(last.at)}</span></span>
+    <span class="crpv">${last.role === "user" ? '<span class="crwho">Tú:</span> ' : ""}${esc(plainTxt(last.content))}</span></span>
+    <svg class="crgo" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+}
+// Mira si la salida ya tiene conversación (sin abrir el chat) y cambia el botón por la fila.
+async function peekChat(r) {
+  if (!r.analysis || CHAT[r.id]?.loaded || CHAT[r.id]?.peeked) return;
+  const { data } = await sb.from("ride_chats").select("messages,questions").eq("ride_id", r.id).maybeSingle();
+  const c = CHAT[r.id] ||= { messages: [], questions: 0 };
+  c.peeked = true;
+  if (data && !c.busy && !c.loaded) { c.messages = data.messages || []; c.questions = data.questions || 0; }
+  const el = $("#chatentry"); if (el && el.dataset.rid === r.id) el.innerHTML = chatEntry(r);
 }
 
 // ---------- Chat con el coach sobre una salida ----------
@@ -1240,7 +1268,7 @@ function renderSheet() {
     if (!r) { sc.innerHTML = `<div class="empty">Esta salida aún no está aquí. Tira hacia abajo en Salidas para buscarla.</div>`; }
     else {
       const ae = document.activeElement; if (ae && ae.id === "fb-text" && sh.classList.contains("on") && sc.dataset.id === r.id && !wireFeedback.busy) return;
-      $("#st").textContent = r.title || "Salida"; $("#back-l").textContent = "Salidas"; sc.dataset.id = r.id; sc.innerHTML = detailView(r); drawRoute(r); wireFeedback(r);
+      $("#st").textContent = r.title || "Salida"; $("#back-l").textContent = "Salidas"; sc.dataset.id = r.id; sc.innerHTML = detailView(r); drawRoute(r); wireFeedback(r); peekChat(r);
       $("#sact").innerHTML = `<button class="iconbtn" id="share" aria-label="Compartir">${ICON.share}</button>`; prepareShare(r); $("#share").onclick = () => shareRide(r);
       if (goFb === r.id) { goFb = null; setTimeout(() => { const f = $("#fb"); const sc2 = $("#sscroll"); if (f) sc2.scrollTo({ top: f.getBoundingClientRect().top - sc2.getBoundingClientRect().top + sc2.scrollTop - 70, behavior: "smooth" }); }, 420); }
     }
@@ -1658,14 +1686,13 @@ function sessionCard(w) {
     ${replan}
     ${s && k >= td ? `<div>${woActions(s)}</div>` : ""}
     ${ride ? `<button class="btn block" data-ride="${ride.id}">Ver la salida</button>` : ""}
-    ${isNext && !s ? `<button class="btn block" data-askfocus>Hablar con el coach</button>` : ""}
   </section>`;
 }
 
 function askCard() {
   const open = !!S.askOpen;
   return `<section class="card ask2${open ? " open" : ""}" id="ask">
-    <button class="askrow" data-asktoggle aria-expanded="${open}"><span class="av2" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 3h6v4.5h-3.5l-2 2v-2H15z"/></svg></span><span class="at"><b>¿Cambia algo?</b><span class="muted small">Cuéntaselo al coach</span></span>${ICON.chev}</button>
+    <button class="askrow" data-asktoggle aria-expanded="${open}"><span class="av2" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 3h6v4.5h-3.5l-2 2v-2H15z"/></svg></span><span class="at"><b>Cuéntale al coach</b><span class="muted small">Una convocatoria, un cambio de planes, cómo estás…</span></span>${ICON.chev}</button>
     <div class="askbody">
       <textarea id="ask-text" class="convo" rows="6" placeholder="Pega la convocatoria o cuéntale qué tienes previsto"></textarea>
       <button class="btn primary" id="ask-send">Enviar al coach</button>
