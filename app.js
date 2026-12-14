@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.14.0";
+const VERSION = "1.14.1";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -786,7 +786,7 @@ function ridesView() {
     const r = it.x, m = r.metrics || {}, st = PILL[r.status] || PILL.pendiente;
     return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="rtail">${S.chatted?.has(r.id) ? CHATB : ""}<span class="pill ${st[0]}">${st[1]}</span></span></button>`;
   };
-  return `<header class="row between" style="align-items:flex-end"><div><p class="eyebrow">${pend ? pend + " pendiente" + (pend > 1 ? "s" : "") + " de feedback" : "Todo analizado"}</p><h1>Salidas</h1></div><button class="btn primary addf" data-new-strength aria-label="Añadir sesión de fuerza"><span class="plus">+</span>${ICON.dumbbell} Fuerza</button></header>
+  return `<header class="row between" style="align-items:flex-end"><div><p class="eyebrow">${pend ? pend + " pendiente" + (pend > 1 ? "s" : "") + " de feedback" : "Todo analizado"}</p><h1>Salidas</h1></div></header>
   ${S.paused ? `<p class="pausebar">${CLOCK}<span>Coach en pausa. Analizará tus salidas al volver.</span></p>` : ""}${blockedCard()}${items.length ? `<div class="list">${items.map(row).join("")}</div>` : `<div class="empty">Aún no hay salidas. Sincroniza una desde el Karoo y tira hacia abajo para buscarla.</div>`}`;
 }
 function planView() {
@@ -1177,7 +1177,7 @@ function adminView(a) {
 /* ---------- Shell, navegación y gestos ---------- */
 function shell() {
   root.innerHTML = `<div class="app">
-    <div class="topbar" id="topbar"><span class="row" style="gap:2px;align-items:center"><button class="iconbtn rf" id="rf" aria-label="Buscar salidas nuevas">${ICON.refresh}</button><span class="beta sm">Beta</span></span><span class="t" id="tt"></span><button class="iconbtn" id="me" aria-label="Ajustes">${avatarHTML(S.profile?.name || session.user.email, S.profile?.avatar_url, 32)}</button></div>
+    <div class="topbar" id="topbar"><span class="row" style="gap:2px;align-items:center"><button class="iconbtn rf" id="rf" aria-label="Buscar salidas nuevas">${ICON.refresh}</button><span class="beta sm">Beta</span></span><span class="t" id="tt"></span><span class="row" style="gap:2px;align-items:center"><button class="iconbtn fz" id="fz" aria-label="Añadir sesión de fuerza" style="visibility:hidden">${ICON.dumbbell}<span class="fzp" aria-hidden="true">+</span></button><button class="iconbtn" id="me" aria-label="Ajustes">${avatarHTML(S.profile?.name || session.user.email, S.profile?.avatar_url, 32)}</button></span></div>
     <main class="scroll" id="scroll"><div class="content" id="content"></div></main>
     <nav class="tabbar" id="tabbar">
       <button class="tab" data-tab="semana">${ICON.semana}<span>Coach</span></button>
@@ -1190,6 +1190,7 @@ function shell() {
   </div>`;
   $("#tabbar").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) { if (tab === b.dataset.tab) $("#scroll").scrollTo({ top: 0, behavior: "smooth" }); go(b.dataset.tab); } };
   $("#me").onclick = () => openSheet("ajustes");
+  $("#fz").onclick = () => openSheet("fuerza");
   $("#back").onclick = () => sheetBack();
   const sc = $("#scroll");
   sc.addEventListener("scroll", () => $("#topbar").classList.toggle("scrolled", sc.scrollTop > 30), { passive: true });
@@ -1296,6 +1297,7 @@ function render() {
   if ((ae && ae.id === "ask-text") || wireAsk.busy) { if (location.hash) renderSheet(); return; }
   $("#content").innerHTML = (views[tab] || weekView)();
   wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400);
+  const fz = $("#fz"); if (fz) fz.style.visibility = tab === "salidas" ? "" : "hidden";
   $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: "Grupeta", plan: "Plan" }[tab];
   if (tab === "grupeta") { wireGroup(); loadCommunity(); }
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
