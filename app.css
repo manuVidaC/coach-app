@@ -629,3 +629,22 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .clubc .chev{color:var(--sun);font-size:24px}
 .mrow.me{background:color-mix(in srgb,var(--pine-soft) 55%,transparent)}
 .youtag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--pine-soft);color:var(--pine);font-size:12px;font-weight:600;vertical-align:2px}
+
+/* v1.15 · «Cuéntale al coach» como conversación: apuntado, propuesta «Así quedaría» y respuestas rápidas */
+.tdone{align-self:flex-start;display:inline-flex;align-items:center;gap:7px;margin-top:6px;padding:7px 12px;border-radius:10px;background:var(--pine-soft);color:var(--pine);font-size:14px;font-weight:600}
+.tprop{align-self:stretch;margin:6px 0 2px;background:var(--card);border:1.5px solid var(--pine);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.tprop.off{border-color:var(--line)}
+.tprop .eyebrow{margin:0;color:var(--pine)}
+.trow{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;font-size:14px;line-height:1.4}
+.trow s{color:var(--muted)}
+.trow .tent{color:var(--muted)}
+.ttag{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;border:1px dashed var(--muted);color:var(--muted)}
+.tnote{margin:0;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.tbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tbtns .btn{min-height:44px}
+.tst{margin:0;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.tst.aplicada{color:var(--pine)}
+.tchips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px}
+.tchips .chip{border:1.5px solid var(--pine);color:var(--pine);font-weight:600;background:var(--card)}
+.ask2 .chatrow2{margin-bottom:10px}
+.next .ttag{margin:0 0 6px}

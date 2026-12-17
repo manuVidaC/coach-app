@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.14.1";
+const VERSION = "1.15.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -378,7 +378,7 @@ function subscribe() {
 async function callFn(action, body) {
   const { data } = await sb.auth.getSession();
   const tok = data.session?.access_token;
-  const base = ["community", "share", "admin", "seen"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : FN;
+  const base = ["community", "share", "admin", "seen"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : FN;
   const r = await fetch(`${base}?a=${action}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, apikey: SUPA_KEY }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: "red" }));
   return j;
@@ -673,18 +673,11 @@ function wireAsk() {
   if (!ta) return;
   ta.value = store.get("coach-ask-draft", "");
   ta.oninput = () => { err.textContent = ""; store.set("coach-ask-draft", ta.value); };
-  btn.onclick = async () => {
+  btn.onclick = () => {
     const text = ta.value.trim();
-    if (text.length < 5) { err.textContent = "Cuéntale al coach qué tienes previsto."; ta.focus(); return; }
-    ta.blur(); btn.disabled = true; wireAsk.busy = true;
-    live.innerHTML = `<div class="thinking"><i></i><i></i><i></i><span>El coach está preparando tu salida…</span></div>`;
-    const res = await callFn("ask", { text });
-    btn.disabled = false; wireAsk.busy = false; live.innerHTML = "";
-    if (!res.ok) { err.textContent = limitMsg(res, "preguntas") || { no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu texto sigue guardado." }[res.error] || `No se pudo preparar ahora (${res.error || "error"}). Inténtalo otra vez.`; return; }
-    store.del("coach-ask-draft"); S.plan = res.plan; saveCache();
-    if (tab === "semana") { render(); $("#next")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
-    else if (tab !== "plan") go("plan"); else { render(); $("#scroll").scrollTo({ top: 0, behavior: "smooth" }); }
-    toast("Plan listo");
+    if (text.length < 2) { err.textContent = "Cuéntale algo al coach."; ta.focus(); return; }
+    ta.value = ""; store.del("coach-ask-draft"); ta.blur();
+    openSheet("coach"); talkSend(text);
   };
 }
 /* ---------- Salidas bloqueadas (entran en intervals desde Strava) y subida a mano ---------- */
@@ -1236,7 +1229,7 @@ function renderSheet() {
   if (!h) { sh.classList.remove("on", "chatmode"); return; }
   const sc = $("#scontent");
   $("#sact").innerHTML = "";
-  sh.classList.toggle("chatmode", h.startsWith("c-"));
+  sh.classList.toggle("chatmode", h.startsWith("c-") || h === "coach");
   if (h === "ajustes") {
     $("#st").textContent = "Ajustes"; $("#back-l").textContent = "Volver"; sc.innerHTML = settingsView();
     $("#logout").onclick = async () => { await sb.auth.signOut(); };
@@ -1272,6 +1265,10 @@ function renderSheet() {
     wireUpload();
   } else if (h === "dias") {
     $("#st").textContent = "¿Qué días puedes entrenar?"; $("#back-l").textContent = "Volver"; sc.innerHTML = daysSheet();
+  } else if (h === "coach") {
+    $("#back-l").textContent = "";
+    if (sc.dataset.id === h && sh.classList.contains("on") && $("#talklog")) paintTalk();
+    else { sc.dataset.id = h; sc.innerHTML = `<div class="chatlog" id="talklog" aria-live="polite"></div><div id="chatfoot"></div>`; paintTalk(); if (!TALK.loaded) loadTalk().then(() => location.hash === "#coach" && paintTalk()); }
   } else if (h.startsWith("c-")) {
     const r = S.rides.find(x => x.id === h.slice(2));
     $("#back-l").textContent = "";
@@ -1648,7 +1645,7 @@ function stripHTML(w0) {
   return `<div class="dstrip2" id="dstrip2">${Array.from({ length: 14 }, (_, i) => {
     const d = addD(w0.mon, i), k = iso(d), x = S.avail?.[iso(monday(d))]?.days?.[k] || {}, p = dayPlan(k);
     const rode = S.rides.some(r => r.date === k), done = rode || p?.from === "hecho";
-    const mark = done ? "✓" : k === td ? "hoy" : p && !isRest(p) ? "●" : "·";
+    const mark = done ? "✓" : k === td ? "hoy" : p && !isRest(p) ? (p.tentativa ? "○" : "●") : "·";
     const t = k < td ? "" : x.lv == null ? "" : ["—", "≤1 h", "2 h", "3 h+"][x.lv] + (x.g && x.lv > 0 ? " G" : "");
     const cls = [x.lv === 0 && k >= td ? "off" : "", k === sel ? "sel" : "", k === nextSession() ? "next" : "", done ? "done" : "", k === td ? "today" : "", k < td ? "past" : "", i === 7 ? "mon2" : ""].join(" ");
     return `<button class="dc ${cls}" data-sel="${k}" aria-label="${WDL[d.getDay()]} ${d.getDate()}${p ? ": " + esc(p.tipo) : ""}"><span class="d">${DL[i % 7]}</span><span class="n">${d.getDate()}</span><span class="m">${mark}</span><span class="t">${t}</span></button>`;
@@ -1694,7 +1691,7 @@ function sessionCard(w) {
   const s = p?.entreno ? { date: k, tipo: p.tipo, entreno: p.entreno, icu_event: p.icu_event, week: S.avail?.[wk]?.plan?.dias?.some(x => x.fecha === k) ? wk : undefined } : null;
   return `<section class="card next" id="next">
     <div class="nhead"><span class="dbig">${relDay(k)}</span>${isNext ? `<span class="tagn">Siguiente sesión</span>` : ""}</div>
-    ${p ? `<h3 class="ntitle">${ride || p.from === "hecho" ? "✓ " : ""}${esc(p.tipo)}</h3>${p.duracion || p.grupeta ? `<p class="nmeta">${p.duracion ? esc(p.duracion) : ""}${p.grupeta ? `<span class="gtag">${GRP} grupeta</span>` : ""}</p>` : ""}` : `<h3 class="ntitle">${ride ? "✓ " + esc(ride.title || "Salida") : k < td ? "Sin actividad" : "Sin plan para este día"}</h3>`}
+    ${p ? `<h3 class="ntitle">${ride || p.from === "hecho" ? "✓ " : ""}${esc(p.tipo)}</h3>${p.tentativa && !ride ? `<span class="ttag">Propuesta · si puedes</span>` : ""}${p.duracion || p.grupeta ? `<p class="nmeta">${p.duracion ? esc(p.duracion) : ""}${p.grupeta ? `<span class="gtag">${GRP} grupeta</span>` : ""}</p>` : ""}` : `<h3 class="ntitle">${ride ? "✓ " + esc(ride.title || "Salida") : k < td ? "Sin actividad" : "Sin plan para este día"}</h3>`}
     ${p?.detalle ? `<p class="ndet">${md(p.detalle)}</p>` : ""}
     ${s ? woChart(s.entreno, false) + woMeta(s.entreno) : ""}
     ${p?.pasos?.length && k >= td ? `<details class="nsteps"><summary>Cómo hacerla</summary><ul>${p.pasos.map(x => `<li>${md(x)}</li>`).join("")}</ul></details>` : ""}
@@ -1710,7 +1707,7 @@ function askCard() {
   return `<section class="card ask2${open ? " open" : ""}" id="ask">
     <button class="askrow" data-asktoggle aria-expanded="${open}"><span class="av2" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 3h6v4.5h-3.5l-2 2v-2H15z"/></svg></span><span class="at"><b>Cuéntale al coach</b><span class="muted small">Una convocatoria, un cambio de planes, cómo estás…</span></span>${ICON.chev}</button>
     <div class="askbody">
-      <textarea id="ask-text" class="convo" rows="6" placeholder="Pega la convocatoria o cuéntale qué tienes previsto"></textarea>
+      ${talkEntry()}<textarea id="ask-text" class="convo" rows="${TALK.messages.length ? 3 : 6}" placeholder="${TALK.messages.length ? "Escribe al coach" : "Pega la convocatoria o cuéntale qué tienes previsto"}"></textarea>
       <button class="btn primary" id="ask-send">Enviar al coach</button>
       <p class="ferr" id="ask-err" role="alert"></p><div id="ask-live" aria-live="polite"></div>
     </div></section>`;
@@ -1769,6 +1766,99 @@ document.addEventListener("click", e => {
   if (e.target.closest?.("[data-asktoggle]")) { S.askOpen = !S.askOpen; $("#ask")?.classList.toggle("open", S.askOpen); if (S.askOpen) setTimeout(() => $("#ask-text")?.focus(), 50); return; }
   if (e.target.closest?.("[data-askfocus]")) { S.askOpen = true; const a = $("#ask"); if (a) { a.classList.add("open"); a.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("#ask-text")?.focus(), 350); } return; }
 });
+
+
+/* ---------- «Cuéntale al coach» como conversación (v1.15) ---------- */
+// El coach primero entiende y después propone: lo que decides se apunta (✓); lo demás llega como «Así quedaría»
+// y solo cambia el plan si tocas «Aplicar». Los días sin decidir los pregunta antes. Servidor: función «talk».
+const TALK = { id: null, messages: [], busy: false, failed: null, loaded: false };
+async function loadTalk() {
+  const since = new Date(Date.now() - 36 * 3600e3).toISOString();
+  const { data } = await sb.from("coach_chats").select("id,messages,updated_at").gte("updated_at", since).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  if (data && !TALK.busy) { TALK.id = data.id; TALK.messages = data.messages || []; }
+  TALK.loaded = true;
+}
+function talkEntry() {
+  const ms = TALK.messages.filter(m => !m.failed), last = ms[ms.length - 1];
+  if (!last) return "";
+  const pend = ms.some(m => m.propuesta?.estado === "pendiente");
+  return `<button class="chatrow2${pend ? " unread" : ""}" data-open="coach" aria-label="Abrir tu conversación con el Coach">
+    <span class="av2" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 3h6v4.5h-3.5l-2 2v-2H15z"/></svg></span>
+    <span class="crt"><span class="cr1"><span class="crn"><b>Coach</b></span><span class="crtm">${chatWhen(last.at)}</span></span>
+    <span class="crpv">${pend ? '<span class="crwho">Propuesta pendiente ·</span> ' : last.role === "user" ? '<span class="crwho">Tú:</span> ' : ""}${esc(plainTxt(last.content))}</span></span>
+    ${pend ? '<span class="crdot" aria-hidden="true"></span>' : `<svg class="crgo" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`}</button>`;
+}
+const tDay = k => { const d = pd(k); return `${cap(WDL[d.getDay()]).slice(0, 3)} ${d.getDate()}`; };
+const TCK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+function talkProp(m, last) {
+  const p = m.propuesta; if (!p?.dias?.length) return "";
+  const rows = p.dias.map(d => `<div class="trow"><b>${tDay(d.fecha)}</b><span>${d.antes && d.antes !== d.tipo ? `<s>${esc(d.antes)}</s><br>` : ""}<span${d.tentativa ? ' class="tent"' : ""}>${esc(d.tipo)}${d.duracion ? " · " + esc(d.duracion) : ""}</span>${d.tentativa ? '<br><span class="ttag">Propuesta · si puedes</span>' : ""}</span></div>`).join("");
+  const st = p.estado || "pendiente";
+  const foot = st === "pendiente"
+    ? `<div class="tbtns"><button class="btn primary" data-tapply="${esc(m.at)}">Aplicar</button><button class="btn" data-tlater="${esc(m.at)}">Ahora no</button></div>`
+    : `<p class="tst ${st}">${st === "aplicada" ? TCK + "Aplicado a tu plan" : st === "descartada" ? "No se aplicó" : "Sustituida por otra propuesta"}</p>`;
+  return `<section class="tprop${st !== "pendiente" ? " off" : ""}"><p class="eyebrow">${esc(p.titulo || "Así quedaría")}</p>${rows}${p.nota ? `<p class="tnote">${esc(p.nota)}</p>` : ""}${foot}</section>`;
+}
+function paintTalk() {
+  const log = $("#talklog"), foot = $("#chatfoot"); if (!log || !foot) return;
+  const w = weekState();
+  $("#st").innerHTML = `${IC.avatar}<span class="cnm"><b>Coach</b><span>${TALK.busy ? "escribiendo…" : "Tu semana · " + rangeTxt(w, 0)}</span></span>`;
+  const ms = TALK.messages, lastA = [...ms].reverse().find(m => m.role === "assistant" && !m.failed);
+  const bub = m => {
+    if (m.role === "user") return `<div class="msg me">${esc(m.content).replace(/\n/g, "<br>")}<span class="tm">${m.failed ? '<span class="noans">Sin respuesta</span>' : hhmm(m.at) + IC.seen}</span></div>`;
+    const done = (m.apuntado || []).map(d => `<div class="tdone">${TCK}${tDay(d.fecha)} · ${esc(d.tipo)}</div>`).join("");
+    const chips = m === lastA && !TALK.busy && m.opciones?.length && ms[ms.length - 1] === m ? `<div class="tchips">${m.opciones.map(o => `<button class="chip" data-topt="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : "";
+    return `${done}<div class="msg co">${md(m.content).replace(/\n/g, "<br>")}<span class="tm">${hhmm(m.at)}</span></div>${talkProp(m)}${chips}`;
+  };
+  log.innerHTML = (ms.length ? `<span class="sys">${dayChip(ms[0].at)}</span>` : "")
+    + bub({ role: "assistant", content: "Cuéntame lo que sea: una convocatoria, un cambio de planes, una duda o cómo estás. Lo que decidas lo apunto; si hay que mover algo más, te lo propongo y tú decides.", at: ms[0]?.at })
+    + ms.map(bub).join("")
+    + (TALK.failed && !TALK.busy ? `<div class="pausebox">${CLOCK}<span>El coach no puede responder ahora.</span></div><div class="retryw"><button class="btn" id="talk-retry">Reintentar</button></div>` : "")
+    + (TALK.busy ? `<div class="msg co typing" aria-label="El Coach está escribiendo"><i></i><i></i><i></i></div>` : "");
+  if (!foot.querySelector("#talk-text")) {
+    foot.innerHTML = `<div class="chatin"><p class="ferr" id="talk-err" role="alert"></p>
+      <div class="chatrow"><textarea id="talk-text" rows="1" aria-label="Tu mensaje al Coach" placeholder="Mensaje" enterkeyhint="send"></textarea><button class="sendb" id="talk-send" aria-label="Enviar">${IC.send}</button></div></div>`;
+    const ta = $("#talk-text"), grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
+    ta.value = store.get("coach-talk-draft", ""); grow();
+    ta.oninput = () => { $("#talk-err").textContent = ""; store.set("coach-talk-draft", ta.value); grow(); };
+    const send = () => { const t = ta.value.trim(); if (t.length < 2 || TALK.busy) return; ta.value = ""; store.del("coach-talk-draft"); grow(); ta.blur(); talkSend(t); };
+    $("#talk-send").onclick = send;
+    ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !isIOS && !isAndroid) { e.preventDefault(); send(); } };
+  }
+  $("#talk-send").disabled = TALK.busy; $("#talk-text").readOnly = TALK.busy;
+  log.querySelectorAll("[data-topt]").forEach(b => (b.onclick = () => talkSend(b.dataset.topt)));
+  log.querySelectorAll("[data-tapply]").forEach(b => (b.onclick = () => talkDecide(b.dataset.tapply, true, b)));
+  log.querySelectorAll("[data-tlater]").forEach(b => (b.onclick = () => talkDecide(b.dataset.tlater, false, b)));
+  const rb = $("#talk-retry"); if (rb) rb.onclick = () => { const t = TALK.failed; TALK.messages = TALK.messages.filter(m => !m.failed); TALK.failed = null; talkSend(t); };
+  const sc = $("#sscroll"); requestAnimationFrame(() => sc.scrollTo({ top: sc.scrollHeight, behavior: "smooth" }));
+}
+async function talkSend(text) {
+  if (TALK.busy) return;
+  if (!TALK.loaded) await loadTalk();
+  TALK.messages = TALK.messages.filter(m => !m.failed); TALK.failed = null;
+  TALK.busy = true; TALK.messages = [...TALK.messages, { role: "user", content: text, at: new Date().toISOString() }]; paintTalk();
+  const res = await callFn("talk", { text, chat_id: TALK.id });
+  TALK.busy = false;
+  if (res.ok) {
+    TALK.id = res.chat_id; TALK.messages = res.messages || TALK.messages;
+    if (res.messages?.slice(-1)[0]?.apuntado?.length) { try { await loadAll(); } catch {} }
+  } else if (res.error === "pausa") { TALK.messages[TALK.messages.length - 1].failed = true; TALK.failed = text; S.paused = true; }
+  else {
+    TALK.messages.pop();
+    const box = $("#talk-text"); if (box) { box.value = text; store.set("coach-talk-draft", text); }
+  }
+  paintTalk();
+  if (!res.ok && res.error !== "pausa") { const e2 = $("#talk-err"); if (e2) e2.textContent = limitMsg(res, "mensajes al Coach") || { no_autorizado: "Tu cuenta aún no está activada.", red: "Sin conexión. Tu mensaje sigue escrito." }[res.error] || `El Coach no ha podido responder ahora (${res.error || "error"}). Inténtalo otra vez.`; }
+  if (location.hash !== "#coach") render();
+}
+async function talkDecide(at, apply, btn) {
+  btn.disabled = true;
+  const res = await callFn(apply ? "talk_apply" : "talk_dismiss", { chat_id: TALK.id, at });
+  if (res.messages) TALK.messages = res.messages;
+  if (res.ok && apply) { try { await loadAll(); } catch {} toast("Plan actualizado"); }
+  else if (!res.ok && !res.messages) { btn.disabled = false; toast("No se pudo guardar. Inténtalo otra vez."); }
+  paintTalk();
+}
 
 /* ---------- Ventana «Salida nueva» al entrar ---------- */
 // Una salida pendiente de las últimas 48 h aparece una sola vez; «Más tarde» la deja en Salidas.
@@ -1867,7 +1957,7 @@ async function enter() {
   if (S.profile && !S.profile.onboarded) { showWelcome(0); return; }
   const later = Date.now() - store.get("coach-connect-later", 0) < 3 * 864e5;
   if (S.profile && !S.profile.intervals_connected && !later) { showConnect(); return; }
-  render(); subscribe(); consumeNav(); consumeShare(); markSeen();
+  render(); subscribe(); consumeNav(); consumeShare(); markSeen(); loadTalk().then(() => { if (TALK.messages.length && tab === "semana") render(); });
 }
 let entered = false;
 // Al abrir desde un aviso: ir a la salida y bajar hasta "Cuéntame qué tal".
