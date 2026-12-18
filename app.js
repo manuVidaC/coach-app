@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.16.0";
+const VERSION = "1.16.1";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1989,8 +1989,6 @@ sb.auth.onAuthStateChange((ev, s) => {
   if ((isIOS || isAndroid) && !standalone && !store.get("coach-skip-install", 0)) showInstall(); else showLogin();
 })();
 document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && session) { consumeNav(); consumeShare(); markSeen(); try { await loadAll(); render(); } catch {} } });
-})();
-
 /* ---------- Invitar: botón en la cabecera y ventana una sola vez ---------- */
 // Solo con el interruptor profiles.flags.invite. El enlace lleva ?ref=<athlete_key> para saber quién invita.
 const inviteOn = () => !!S.profile?.flags?.invite && !!S.profile?.athlete_key;
@@ -2030,3 +2028,5 @@ document.addEventListener("click", e => {
   if (e.target.closest?.("[data-invclose]")) { closeInvite(); return; }
   if (e.target.closest?.("#inv-go")) doInvite();
 });
+})();
+
