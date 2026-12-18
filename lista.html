@@ -11,27 +11,36 @@
 <meta property="og:image" content="icons/icon-512.png">
 <link rel="icon" type="image/png" href="icons/icon-64.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500&display=swap">
-<link rel="stylesheet" href="app.css?v=1.16.2">
+<link rel="stylesheet" href="app.css?v=1.16.3">
 <style>
 body{position:static;overflow:auto}
 .hb-img{transform-origin:50% 0}
 .wl .card{gap:14px}
 .wl fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:8px}
-.wl legend{padding:0;margin-bottom:8px;font-size:13px;color:rgba(255,255,255,.75)}
+.wl legend{padding:0;margin-bottom:6px;font-size:13px;color:rgba(255,255,255,.75)}
 .wl .chips{gap:6px}
 .wl .chip{min-height:40px;font-size:15px}
 .wl .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .wl .done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding-bottom:40px}
+.gate.hero.wl{justify-content:flex-start;gap:12px;padding-top:calc(var(--st) + 16px);padding-bottom:calc(var(--sb) + 20px)}
+.wl .crest{width:56px;align-self:center;filter:drop-shadow(0 6px 16px rgba(0,0,0,.35));flex:none}
+.wl .push{margin-top:auto}
+.wl h1{font-size:34px}
+.wl .card{padding:14px;gap:11px}
+.wl input{font-size:16px;padding:12px 14px}
+.wl .chip{min-height:36px;padding:6px 13px;font-size:14px}
+.wl .err:empty{display:none}
 .wl .ok{width:80px;height:80px;border-radius:50%;background:var(--mint);display:grid;place-items:center}
 </style>
 </head>
 <body>
 <div id="root">
-  <div class="hero-bg" aria-hidden="true"><img class="hb-img" id="hb" src="img/bg.jpg" alt=""><div class="hb-shade" style="opacity:1"></div><img class="hb-logo" id="logo" src="img/shield.png" alt="" style="opacity:1"></div>
+  <div class="hero-bg" aria-hidden="true"><img class="hb-img" id="hb" src="img/bg.jpg" alt=""><div class="hb-shade" style="opacity:1"></div></div>
   <div class="gate hero wl" id="gc">
-    <div style="display:flex;flex-direction:column;gap:10px">
+    <img class="crest" src="img/shield.png" alt="Tikismikis">
+    <div class="push" style="display:flex;flex-direction:column;gap:8px">
       <span style="display:flex"><span class="beta">Beta</span></span>
-      <h1 id="t" style="font-size:36px">Te han invitado a Coach</h1>
+      <h1 id="t">Te han invitado a Coach</h1>
       <p>Tu coach: cada salida, su lectura y tu semana.</p>
     </div>
     <form class="card" id="f" novalidate>
@@ -55,9 +64,8 @@ body{position:static;overflow:auto}
   const AR = 1100 / 2311, LOGO = { x: 372 / 1193, y: 175 / 2506, w: 450 / 1193 }, RIDERS = 0.718, ZOOM = 1.35;
   const place = () => {
     const vw = innerWidth, vh = innerHeight, Hd = Math.max(vh, vw / AR), Wd = Hd * AR, left = (vw - Wd) / 2, top = (vh - Hd) / 2;
-    const ty = Math.min(0, vh * 0.34 - top - ZOOM * RIDERS * Hd), lw = Math.min(96, vw * 0.24);
+    const ty = Math.min(0, vh * 0.34 - top - ZOOM * RIDERS * Hd);
     Object.assign($("#hb").style, { width: Wd + "px", height: Hd + "px", left: left + "px", top: top + "px", transform: `translateY(${ty}px) scale(${ZOOM})` });
-    Object.assign($("#logo").style, { left: (vw - lw) / 2 + "px", top: "38px", width: lw + "px" });
   };
   place(); addEventListener("resize", place);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -80,7 +88,7 @@ body{position:static;overflow:auto}
       const d = await r.json();
       if (!d?.ok) throw new Error(d?.error);
       const already = d.status === "ya_dentro";
-      $("#gc").innerHTML = `<div class="done"><span class="ok"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#14332e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      $("#gc").innerHTML = `<img class="crest" src="img/shield.png" alt="Tikismikis"><div class="done push"><span class="ok"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#14332e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
         <h1>${already ? "Ya tienes acceso" : "¡Apuntado!"}</h1>
         <p style="max-width:290px">${already ? "Abre Coach y entra con tu email." : "Te avisaremos por email cuando tengas acceso."}</p>
         ${already ? `<a class="btn primary" href="./" style="text-decoration:none">Abrir Coach</a>` : ""}</div>`;
