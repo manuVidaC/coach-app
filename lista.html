@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coach Tikismikis · Lista de espera</title>
+<meta name="description" content="Tu coach de ciclismo: cada salida, su análisis y tu semana.">
+<meta name="theme-color" content="#14332e">
+<meta property="og:title" content="Coach Tikismikis">
+<meta property="og:description" content="Tu coach: cada salida, su lectura y tu semana.">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="icon" type="image/png" href="icons/icon-64.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500&display=swap">
+<link rel="stylesheet" href="app.css?v=1.16.0">
+<style>
+body{position:static;overflow:auto}
+.hb-img{transform-origin:50% 0}
+.wl .card{gap:14px}
+.wl fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:8px}
+.wl legend{padding:0;margin-bottom:8px;font-size:13px;color:rgba(255,255,255,.75)}
+.wl .chips{gap:6px}
+.wl .chip{min-height:40px;font-size:15px}
+.wl .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.wl .done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding-bottom:40px}
+.wl .ok{width:80px;height:80px;border-radius:50%;background:var(--mint);display:grid;place-items:center}
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="hero-bg" aria-hidden="true"><img class="hb-img" id="hb" src="img/bg.jpg" alt=""><div class="hb-shade" style="opacity:1"></div><img class="hb-logo" id="logo" src="img/shield.png" alt="" style="opacity:1"></div>
+  <div class="gate hero wl" id="gc">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span style="display:flex"><span class="beta">Beta</span></span>
+      <h1 id="t" style="font-size:36px">Te han invitado a Coach</h1>
+      <p>Tu coach: cada salida, su lectura y tu semana.</p>
+    </div>
+    <form class="card" id="f" novalidate>
+      <div><label for="n">Nombre</label><input id="n" type="text" autocomplete="name" placeholder="Tu nombre" style="margin-top:6px"></div>
+      <div><label for="e">Email</label><input id="e" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="tu@email.com" style="margin-top:6px"></div>
+      <fieldset><legend>Ciclocomputador</legend><div class="chips" data-q="device"><button type="button" class="chip">Garmin</button><button type="button" class="chip">Wahoo</button><button type="button" class="chip">Karoo</button><button type="button" class="chip">Otro</button></div></fieldset>
+      <fieldset><legend>¿Usas intervals.icu?</legend><div class="chips" data-q="intervals"><button type="button" class="chip">Sí</button><button type="button" class="chip">No</button><button type="button" class="chip">¿Qué es?</button></div></fieldset>
+      <input class="hp" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="err" id="err" role="alert"></p>
+      <button class="btn primary block" id="go" type="submit">Apuntarme</button>
+    </form>
+  </div>
+</div>
+<script>
+(() => {
+  const FN = "https://iglbakcgsahqmoepkoyc.supabase.co/functions/v1/waitlist";
+  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
+  const $ = s => document.querySelector(s);
+  const ref = (new URLSearchParams(location.search).get("ref") || "").toLowerCase().slice(0, 40);
+  // Fondo: el mismo encuadre final que la pantalla de entrada de la app.
+  const AR = 1100 / 2311, LOGO = { x: 372 / 1193, y: 175 / 2506, w: 450 / 1193 }, RIDERS = 0.718, ZOOM = 1.35;
+  const place = () => {
+    const vw = innerWidth, vh = innerHeight, Hd = Math.max(vh, vw / AR), Wd = Hd * AR, left = (vw - Wd) / 2, top = (vh - Hd) / 2;
+    const ty = Math.min(0, vh * 0.34 - top - ZOOM * RIDERS * Hd), lw = Math.min(96, vw * 0.24);
+    Object.assign($("#hb").style, { width: Wd + "px", height: Hd + "px", left: left + "px", top: top + "px", transform: `translateY(${ty}px) scale(${ZOOM})` });
+    Object.assign($("#logo").style, { left: (vw - lw) / 2 + "px", top: "38px", width: lw + "px" });
+  };
+  place(); addEventListener("resize", place);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  if (ref) fetch(FN + "?ref=" + encodeURIComponent(ref), { headers: { apikey: KEY } }).then(r => r.json()).then(d => { if (d?.name) $("#t").textContent = d.name + " te ha invitado a Coach"; }).catch(() => {});
+  const ans = {};
+  document.querySelectorAll(".chips[data-q]").forEach(g => g.addEventListener("click", e => {
+    const b = e.target.closest(".chip"); if (!b) return;
+    g.querySelectorAll(".chip").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+    ans[g.dataset.q] = b.textContent;
+  }));
+  $("#n").oninput = $("#e").oninput = () => ($("#err").textContent = "");
+  $("#f").onsubmit = async ev => {
+    ev.preventDefault();
+    const name = $("#n").value.trim(), email = $("#e").value.trim().toLowerCase(), err = $("#err"), go = $("#go");
+    if (!name) { err.textContent = "Escribe tu nombre."; $("#n").focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = "Escribe un email válido."; $("#e").focus(); return; }
+    go.disabled = true; go.textContent = "Enviando…";
+    try {
+      const r = await fetch(FN + "?a=join", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY }, body: JSON.stringify({ name, email, ref, hp: $("#hp").value, ...ans }) });
+      const d = await r.json();
+      if (!d?.ok) throw new Error(d?.error);
+      const already = d.status === "ya_dentro";
+      $("#gc").innerHTML = `<div class="done"><span class="ok"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#14332e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <h1>${already ? "Ya tienes acceso" : "¡Apuntado!"}</h1>
+        <p style="max-width:290px">${already ? "Abre Coach y entra con tu email." : "Te avisaremos por email cuando tengas acceso."}</p>
+        ${already ? `<a class="btn primary" href="./" style="text-decoration:none">Abrir Coach</a>` : ""}</div>`;
+    } catch (x) {
+      go.disabled = false; go.textContent = "Apuntarme";
+      err.textContent = "No se ha podido apuntar. Inténtalo de nuevo en un momento.";
+    }
+  };
+})();
+</script>
+</body>
+</html>

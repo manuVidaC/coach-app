@@ -648,3 +648,10 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .tchips .chip{border:1.5px solid var(--pine);color:var(--pine);font-weight:600;background:var(--card)}
 .ask2 .chatrow2{margin-bottom:10px}
 .next .ttag{margin:0 0 6px}
+
+/* Invitar */
+.inv-sheet{align-items:center;text-align:center;gap:14px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.inv-sheet h2{font-family:var(--display);font-weight:600;font-size:28px;line-height:1.1;margin:0}
+.inv-sheet p{max-width:300px}
+.inv-ic{width:64px;height:64px;border-radius:50%;background:var(--pine-soft);border:1.5px solid var(--pine);color:var(--pine);display:grid;place-items:center;margin-top:6px}
+.inv-ic svg{width:30px;height:30px}

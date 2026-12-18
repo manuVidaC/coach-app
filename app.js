@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.15.0";
+const VERSION = "1.16.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -45,6 +45,7 @@ const ICON = {
   lock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   alert: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5M12 17.2v.1"/></svg>',
   upload: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
+  invite: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/></svg>',
   mic: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
 };
 
@@ -1170,7 +1171,7 @@ function adminView(a) {
 /* ---------- Shell, navegación y gestos ---------- */
 function shell() {
   root.innerHTML = `<div class="app">
-    <div class="topbar" id="topbar"><span class="row" style="gap:2px;align-items:center"><button class="iconbtn rf" id="rf" aria-label="Buscar salidas nuevas">${ICON.refresh}</button><span class="beta sm">Beta</span></span><span class="t" id="tt"></span><span class="row" style="gap:2px;align-items:center"><button class="iconbtn fz" id="fz" aria-label="Añadir sesión de fuerza" style="visibility:hidden">${ICON.dumbbell}<span class="fzp" aria-hidden="true">+</span></button><button class="iconbtn" id="me" aria-label="Ajustes">${avatarHTML(S.profile?.name || session.user.email, S.profile?.avatar_url, 32)}</button></span></div>
+    <div class="topbar" id="topbar"><span class="row" style="gap:2px;align-items:center"><button class="iconbtn rf" id="rf" aria-label="Buscar salidas nuevas">${ICON.refresh}</button><span class="beta sm">Beta</span></span><span class="t" id="tt"></span><span class="row" style="gap:2px;align-items:center"><button class="iconbtn fz" id="fz" aria-label="Añadir sesión de fuerza" style="visibility:hidden">${ICON.dumbbell}<span class="fzp" aria-hidden="true">+</span></button><button class="iconbtn" id="inv" aria-label="Invitar a alguien" hidden>${ICON.invite}</button><button class="iconbtn" id="me" aria-label="Ajustes">${avatarHTML(S.profile?.name || session.user.email, S.profile?.avatar_url, 32)}</button></span></div>
     <main class="scroll" id="scroll"><div class="content" id="content"></div></main>
     <nav class="tabbar" id="tabbar">
       <button class="tab" data-tab="semana">${ICON.semana}<span>Coach</span></button>
@@ -1183,6 +1184,7 @@ function shell() {
   </div>`;
   $("#tabbar").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) { if (tab === b.dataset.tab) $("#scroll").scrollTo({ top: 0, behavior: "smooth" }); go(b.dataset.tab); } };
   $("#me").onclick = () => openSheet("ajustes");
+  $("#inv").onclick = () => doInvite();
   $("#fz").onclick = () => openSheet("fuerza");
   $("#back").onclick = () => sheetBack();
   const sc = $("#scroll");
@@ -1293,7 +1295,7 @@ function render() {
   const ae = document.activeElement;
   if ((ae && ae.id === "ask-text") || wireAsk.busy) { if (location.hash) renderSheet(); return; }
   $("#content").innerHTML = (views[tab] || weekView)();
-  wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400);
+  wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400); syncInvite(); setTimeout(maybeInvite, 1200);
   const fz = $("#fz"); if (fz) fz.style.visibility = tab === "salidas" ? "" : "hidden";
   $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: "Grupeta", plan: "Plan" }[tab];
   if (tab === "grupeta") { wireGroup(); loadCommunity(); }
@@ -1988,3 +1990,43 @@ sb.auth.onAuthStateChange((ev, s) => {
 })();
 document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && session) { consumeNav(); consumeShare(); markSeen(); try { await loadAll(); render(); } catch {} } });
 })();
+
+/* ---------- Invitar: botón en la cabecera y ventana una sola vez ---------- */
+// Solo con el interruptor profiles.flags.invite. El enlace lleva ?ref=<athlete_key> para saber quién invita.
+const inviteOn = () => !!S.profile?.flags?.invite && !!S.profile?.athlete_key;
+function syncInvite() { const b = $("#inv"); if (b) b.hidden = !inviteOn(); }
+async function inviteEv(kind) {
+  try { const { data } = await sb.auth.getSession(); const t = data.session?.access_token; if (!t) return;
+    await fetch(SUPA_URL + "/functions/v1/waitlist?a=ev", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t, apikey: SUPA_KEY }, body: JSON.stringify({ kind }) });
+  } catch {}
+}
+async function doInvite() {
+  closeInvite(true);
+  inviteEv("invite_tap");
+  const url = new URL("lista.html?ref=" + encodeURIComponent(S.profile.athlete_key), location.href).href;
+  const text = `Te paso Coach, el entrenador con IA que estoy probando. Apúntate aquí 👉 ${url}`;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); toast("Invitación copiada: pégala en WhatsApp"); } catch { prompt("Copia la invitación:", text); }
+}
+function maybeInvite() {
+  if (!inviteOn() || store.get("inv-seen", 0) || location.hash || $("#nrm") || $("#invm") || !$(".app")) return;
+  store.set("inv-seen", 1);
+  const el = document.createElement("div"); el.id = "invm"; el.className = "nrm";
+  el.innerHTML = `<div class="nrm-dim" data-invclose></div>
+  <section class="nrm-sheet inv-sheet" role="dialog" aria-modal="true" aria-labelledby="inv-t">
+    <div class="nrm-grab"></div>
+    <span class="inv-ic">${ICON.invite}</span>
+    <h2 id="inv-t">Invita a alguien a Coach</h2>
+    <p class="muted">¿Conoces a alguien a quien le vendría bien? Pásale tu invitación.</p>
+    <button class="btn primary block" id="inv-go">Invitar</button>
+    <button class="btn block nrm-later" data-invclose>Ahora no</button>
+  </section>`;
+  $(".app").appendChild(el);
+  requestAnimationFrame(() => el.classList.add("on"));
+  inviteEv("invite_modal");
+}
+function closeInvite(silent) { const el = $("#invm"); if (!el) return; if (!silent) inviteEv("invite_dismiss"); el.classList.remove("on"); setTimeout(() => el.remove(), 250); }
+document.addEventListener("click", e => {
+  if (e.target.closest?.("[data-invclose]")) { closeInvite(); return; }
+  if (e.target.closest?.("#inv-go")) doInvite();
+});
