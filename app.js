@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.16.3";
+const VERSION = "1.16.4";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1184,7 +1184,7 @@ function shell() {
   </div>`;
   $("#tabbar").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) { if (tab === b.dataset.tab) $("#scroll").scrollTo({ top: 0, behavior: "smooth" }); go(b.dataset.tab); } };
   $("#me").onclick = () => openSheet("ajustes");
-  $("#inv").onclick = () => doInvite();
+  $("#inv").onclick = () => showInvite();
   $("#fz").onclick = () => openSheet("fuerza");
   $("#back").onclick = () => sheetBack();
   const sc = $("#scroll");
@@ -2009,6 +2009,11 @@ async function doInvite() {
 function maybeInvite() {
   if (!inviteOn() || store.get("inv-seen", 0) || location.hash || $("#nrm") || $("#invm") || !$(".app")) return;
   store.set("inv-seen", 1);
+  showInvite();
+}
+// La ventana sale sola una vez; después, el botón de la cabecera la vuelve a abrir.
+function showInvite() {
+  if ($("#invm") || !$(".app")) return;
   const el = document.createElement("div"); el.id = "invm"; el.className = "nrm";
   el.innerHTML = `<div class="nrm-dim" data-invclose></div>
   <section class="nrm-sheet inv-sheet" role="dialog" aria-modal="true" aria-labelledby="inv-t">
