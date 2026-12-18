@@ -688,3 +688,13 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 }
 
 
+
+/* Uso de la fase Beta: pantallas y activos por semana */
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) 64px 26px 74px;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line,rgba(255,255,255,.08));font-size:14px}
+.vrow:first-of-type{border-top:0}
+.vrow .pbar{margin:0}
+.vrow .pill{font-size:11px;padding:1px 6px}
+.wbars{display:flex;gap:8px;align-items:flex-end;height:120px;margin-top:10px}
+.wbars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:12px}
+.wbars i{display:block;width:100%;max-width:34px;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--pine,#3fae7f)}
+.wbars span{color:var(--muted,#9aa)}

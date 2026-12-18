@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.16.7";
+const VERSION = "1.17.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -379,7 +379,7 @@ function subscribe() {
 async function callFn(action, body) {
   const { data } = await sb.auth.getSession();
   const tok = data.session?.access_token;
-  const base = ["community", "share", "admin", "seen"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : FN;
+  const base = ["community", "share", "admin", "seen", "view"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : FN;
   const r = await fetch(`${base}?a=${action}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, apikey: SUPA_KEY }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: "red" }));
   return j;
@@ -509,6 +509,7 @@ document.addEventListener("click", async e => {
   const sh = e.target.closest?.("[data-woshare]"), ic = e.target.closest?.("[data-woicu]");
   const el = sh || ic; if (!el) return;
   const s = woFind(el.dataset.wd); if (!s) return;
+  trackView(sh ? "accion:ciclocomputador" : "accion:calendario_intervals");
   if (sh) return woShare(s);
   ic.disabled = true;
   const res = ic.dataset.woicu === "on"
@@ -1013,7 +1014,7 @@ async function toggleSegment(btn) {
     box.dataset.done = 1;
   } catch { box.innerHTML = `<p class="muted small">No he podido cargar el mapa del segmento.</p>`; }
 }
-document.addEventListener("click", e => { const b = e.target.closest?.("[data-seg]"); if (b) { e.preventDefault(); toggleSegment(b); } });
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-seg]"); if (b) { e.preventDefault(); if (b.getAttribute("aria-expanded") !== "true") trackView("accion:ver_segmento"); toggleSegment(b); } });
 async function drawRoute(r) {
   const el = $("#rmap"), pts = r.metrics?.route; if (!el || !(pts?.length > 1)) return;
   try {
@@ -1150,6 +1151,22 @@ function ago(iso) {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60e3);
   if (m < 2) return "ahora"; if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`; const d = Math.round(h / 24); return `hace ${d} día${d > 1 ? "s" : ""}`;
 }
+const VIEW_LABEL = { "tab:semana": "Coach", "tab:salidas": "Salidas", "tab:grupeta": "Grupeta", "tab:plan": "Plan",
+  "hoja:salida": "Ficha de salida", "hoja:chat_salida": "Chat de la salida", "hoja:chat_coach": "Chat con el coach", "hoja:subidas": "Subidas del club",
+  "hoja:miembro_grupeta": "Ficha de un compañero", "hoja:compartir": "Qué comparto", "hoja:dias": "Mis días", "hoja:entreno": "Detalle del entreno",
+  "hoja:fuerza": "Fuerza", "hoja:ajustes": "Ajustes", "hoja:bloqueada": "Salida bloqueada", "hoja:subir": "Subir salida",
+  "accion:ciclocomputador": "Enviar al ciclocomputador", "accion:calendario_intervals": "Calendario de intervals", "accion:ver_segmento": "Ver segmento" };
+function usageCards(v) {
+  if (!v) return "";
+  const club = new Set(["tab:grupeta", "hoja:subidas", "hoja:miembro_grupeta", "hoja:compartir", "accion:ver_segmento"]);
+  const max = Math.max(1, ...v.byName.map(x => x.visits));
+  const rows = v.byName.length ? v.byName.map(x => `<div class="vrow"><span>${esc(VIEW_LABEL[x.name] || x.name)}${club.has(x.name) ? ' <span class="pill">club</span>' : ""}</span><i class="pbar"><i style="width:${Math.round(x.visits / max * 100)}%"></i></i><b>${x.visits}</b><span class="muted small">${x.riders} ${x.riders === 1 ? "ciclista" : "ciclistas"}</span></div>`).join("")
+    : `<p class="muted small">Aún no hay datos: se mide desde la v1.17.0 (18 dic).</p>`;
+  const wmax = Math.max(1, v.riders, ...v.weeks.map(w => w.actives));
+  const weeks = `<div class="wbars">${v.weeks.map(w => `<div><i style="height:${Math.round(w.actives / wmax * 100)}%"></i><b>${w.actives}</b><span>${new Date(w.week + "T12:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></div>`).join("")}</div>`;
+  return `<section class="card"><h3>Qué usan (7 días, sin ti)</h3><p class="muted small">Visitas a cada pantalla. Lo marcado como club no depende de la IA.</p>${rows}</section>
+  <section class="card"><h3>Activos por semana (sin ti)</h3><p class="muted small">Ciclistas con alguna actividad cada semana, de ${v.riders} dentro.</p>${weeks}</section>`;
+}
 function adminView(a) {
   const b = a.budget, pct = Math.min(100, Math.round((b.spent / b.max) * 100));
   const n = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
@@ -1159,11 +1176,13 @@ function adminView(a) {
     <button class="btn primary block" id="bcast" style="margin-top:10px">Enviar aviso a todos</button></section>`;
   return `<header><h1>Uso de la fase Beta</h1><p class="muted">${a.users.length} ciclistas dentro${a.pending_invites ? ` · ${a.pending_invites} invitación pendiente${a.pending_invites > 1 ? "s" : ""}` : ""}${a.interested ? ` · ${a.interested} con «Me interesa» en el chat` : ""}</p></header>
   <section class="card"><h3>Presupuesto de Claude este mes</h3><p><b style="font-size:28px;font-family:var(--display)">${b.spent.toFixed(2).replace(".", ",")} $</b> <span class="muted">de ${b.max} $</span></p><i class="pbar" style="margin:10px 0"><i style="width:${pct}%"></i></i><p class="muted small">${b.today} de ${b.day_max} llamadas en las últimas 24 h · estimado con precio conservador</p></section>
+  ${usageCards(a.views)}
   ${bc}
   ${a.users.map(u => `<section class="card member">
     <div class="mhead">${avatarHTML(u.name, u.avatar, 44)}<div style="min-width:0"><p class="t">${esc(u.name || "Sin nombre")}</p><p class="m">Última vez ${ago(u.last_seen)}</p></div></div>
     <p class="eyebrow" style="margin-top:14px">Últimos 7 días</p><div class="mgrid">${n(u.opens7, "aperturas")}${n(u.analyses7, "análisis")}${n(u.asks7, "preguntas")}${n(u.refresh7, "búsquedas")}</div>
     <p class="eyebrow" style="margin-top:12px">Últimos 30 días</p><div class="mgrid">${n(u.rides30, "salidas")}${n(u.pending, "sin feedback")}${n(u.strength30, "fuerza")}${n(u.cost_month.toFixed(2).replace(".", ",") + " $", "gasto del mes")}</div>
+    ${u.views7 && Object.keys(u.views7).length ? `<p class="muted small" style="margin-top:8px">Pestañas (7 días): ${["semana", "salidas", "grupeta", "plan"].map(t => `${VIEW_LABEL["tab:" + t]} ${u.views7["tab:" + t] || 0}`).join(" · ")}</p>` : ""}
     <p class="muted small" style="margin-top:8px">${[u.chats7 ? `${u.chats7} mensaje${u.chats7 > 1 ? "s" : ""} al chat (7 días)` : "", u.interested ? "quiere más conversación ✓" : "", u.connected ? "intervals ✓" : "sin intervals", u.push ? "avisos ✓" : "sin avisos", u.hidden?.length ? "oculta: " + u.hidden.join(", ") : "muestra todo", u.import === "importando" ? "importando historial" : ""].filter(Boolean).join(" · ")}</p>
   </section>`).join("")}`;
 }
@@ -1229,6 +1248,7 @@ function renderSheet() {
   const sh = $("#sheet"); if (!sh) return;
   const h = location.hash.slice(1);
   if (!h) { sh.classList.remove("on", "chatmode"); return; }
+  { const vw = viewOfHash(h); if (vw) trackView("hoja:" + vw); }
   const sc = $("#scontent");
   $("#sact").innerHTML = "";
   sh.classList.toggle("chatmode", h.startsWith("c-") || h === "coach");
@@ -1295,6 +1315,7 @@ function render() {
   const ae = document.activeElement;
   if ((ae && ae.id === "ask-text") || wireAsk.busy) { if (location.hash) renderSheet(); return; }
   $("#content").innerHTML = (views[tab] || weekView)();
+  if (!location.hash && document.visibilityState === "visible") trackView("tab:" + (views[tab] ? tab : "semana"));
   wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400); syncInvite(); setTimeout(maybeInvite, 1200);
   const fz = $("#fz"); if (fz) fz.style.visibility = tab === "salidas" ? "" : "hidden";
   $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: "Grupeta", plan: "Plan" }[tab];
@@ -1999,6 +2020,21 @@ async function inviteEv(kind) {
   try { const { data } = await sb.auth.getSession(); const t = data.session?.access_token; if (!t) return;
     await fetch(SUPA_URL + "/functions/v1/waitlist?a=ev", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t, apikey: SUPA_KEY }, body: JSON.stringify({ kind }) });
   } catch {}
+}
+/* ---------- Medir qué se usa: pestañas, hojas y acciones (usage_events «view:<nombre>») ---------- */
+// Sin texto ni datos personales: solo el nombre de la pantalla. Se ignora la misma vista repetida en menos de 10 min.
+const VIEWLOG = {};
+function trackView(name) {
+  if (!session || !name) return;
+  const now = Date.now(); if (VIEWLOG[name] && now - VIEWLOG[name] < 10 * 60e3) return; VIEWLOG[name] = now;
+  callFn("view", { v: name }).catch(() => {});
+}
+function viewOfHash(h) {
+  if (!h || h === "uso") return null;
+  if (h.startsWith("r-")) return "salida"; if (h.startsWith("c-")) return "chat_salida"; if (h.startsWith("m-")) return "miembro_grupeta";
+  if (h.startsWith("wo-")) return "entreno"; if (h.startsWith("f-")) return "fuerza"; if (h.startsWith("b-")) return "bloqueada";
+  if (h === "coach") return "chat_coach";
+  return /^[a-z_]{1,30}$/.test(h) ? h : null;
 }
 async function doInvite() {
   closeInvite(true);
