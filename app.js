@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.16.6";
+const VERSION = "1.16.7";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1991,7 +1991,9 @@ sb.auth.onAuthStateChange((ev, s) => {
 document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && session) { consumeNav(); consumeShare(); markSeen(); try { await loadAll(); render(); } catch {} } });
 /* ---------- Invitar: botón en la cabecera y ventana una sola vez ---------- */
 // Para todos (se puede apagar a alguien con profiles.flags.invite = false). El enlace lleva ?ref=<athlete_key> para saber quién invita.
-const inviteOn = () => S.profile?.flags?.invite !== false && !!S.profile?.athlete_key; // para todos; flags.invite = false lo apaga a uno
+// Para quien ya ha probado la app: al menos una salida analizada por el coach. flags.invite = false lo apaga a uno; true lo fuerza.
+const inviteOn = () => !!S.profile?.athlete_key && S.profile?.flags?.invite !== false
+  && (S.profile?.flags?.invite === true || (S.rides || []).some(r => r.status === "analizada"));
 function syncInvite() { const b = $("#inv"); if (b) b.hidden = !inviteOn(); }
 async function inviteEv(kind) {
   try { const { data } = await sb.auth.getSession(); const t = data.session?.access_token; if (!t) return;
