@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.16.4";
+const VERSION = "1.16.5";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -2018,7 +2018,39 @@ function showInvite() {
   el.innerHTML = `<div class="nrm-dim" data-invclose></div>
   <section class="nrm-sheet inv-sheet" role="dialog" aria-modal="true" aria-labelledby="inv-t">
     <div class="nrm-grab"></div>
-    <span class="inv-ic">${ICON.invite}</span>
+    <svg class="inv-scene" viewBox="52 6 232 112" role="img" aria-label="Un ciclista se une a la grupeta">
+      <defs>
+        <g id="inv-rider" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <g class="wh"><circle cx="-12" cy="8" r="8.5"/><path d="M-12 0v16M-20 8h16"/></g>
+          <g class="wh"><circle cx="14" cy="8" r="8.5"/><path d="M14 0v16M6 8h16"/></g>
+          <path d="M-12 8H-1L7-4M-1 8-6-5H7L14 8M-8-5h4M6-7h4"/>
+          <path d="M-5-8 6-16 8-6M-5-8 1-1-1 8"/>
+          <circle cx="10" cy="-21" r="3.6" fill="currentColor" stroke="none"/>
+        </g>
+        <path id="inv-star" d="M0-6 1.6-1.6 6 0 1.6 1.6 0 6-1.6 1.6-6 0-1.6-1.6Z"/>
+      </defs>
+      <path class="rd" d="M40 108H300"/>
+      <g class="grp">
+        <g transform="translate(150 84)"><g class="bob"><use href="#inv-rider"/></g></g>
+        <g transform="translate(200 84)"><g class="bob b2"><use href="#inv-rider"/></g></g>
+        <g transform="translate(250 84)"><g class="bob b3"><use href="#inv-rider"/></g></g>
+      </g>
+      <g transform="translate(100 84)">
+        <g class="me">
+          <circle class="halo" cx="1" cy="-4" r="26"/>
+          <path class="wind" d="M-34-12h-12M-32-3h-18M-34 6h-11"/>
+          <g class="bob b2"><use href="#inv-rider"/></g>
+        </g>
+      </g>
+      <g transform="translate(76 50)"><use class="spk s1" href="#inv-star"/></g>
+      <g transform="translate(128 52) scale(.7)"><use class="spk s2" href="#inv-star"/></g>
+      <g transform="translate(92 32) scale(.55)"><use class="spk s3" href="#inv-star"/></g>
+      <g transform="translate(70 76) scale(.6)"><use class="spk s4" href="#inv-star"/></g>
+      <g transform="translate(126 78) scale(.5)"><use class="spk s5" href="#inv-star"/></g>
+      <g transform="translate(140 40) scale(.45)"><use class="spk s3 m" href="#inv-star"/></g>
+      <g transform="translate(66 34) scale(.4)"><use class="spk s5 m" href="#inv-star"/></g>
+      <g transform="translate(112 34)"><g class="plus"><rect x="-17" y="-11" width="34" height="22" rx="11"/><text x="0" y="5" text-anchor="middle">+1</text></g></g>
+    </svg>
     <h2 id="inv-t">Invita a alguien a Coach</h2>
     <p class="muted">¿Conoces a alguien a quien le vendría bien? Pásale tu invitación.</p>
     <button class="btn primary block" id="inv-go">Invitar</button>
