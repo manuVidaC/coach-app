@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.17.0";
+const VERSION = "1.17.1";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1161,7 +1161,7 @@ function usageCards(v) {
   const club = new Set(["tab:grupeta", "hoja:subidas", "hoja:miembro_grupeta", "hoja:compartir", "accion:ver_segmento"]);
   const max = Math.max(1, ...v.byName.map(x => x.visits));
   const rows = v.byName.length ? v.byName.map(x => `<div class="vrow"><span>${esc(VIEW_LABEL[x.name] || x.name)}${club.has(x.name) ? ' <span class="pill">club</span>' : ""}</span><i class="pbar"><i style="width:${Math.round(x.visits / max * 100)}%"></i></i><b>${x.visits}</b><span class="muted small">${x.riders} ${x.riders === 1 ? "ciclista" : "ciclistas"}</span></div>`).join("")
-    : `<p class="muted small">Aún no hay datos: se mide desde la v1.17.0 (18 dic).</p>`;
+    : `<p class="muted small">Aún no hay datos: se mide desde la v1.17.1 (18 dic).</p>`;
   const wmax = Math.max(1, v.riders, ...v.weeks.map(w => w.actives));
   const weeks = `<div class="wbars">${v.weeks.map(w => `<div><i style="height:${Math.round(w.actives / wmax * 100)}%"></i><b>${w.actives}</b><span>${new Date(w.week + "T12:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></div>`).join("")}</div>`;
   return `<section class="card"><h3>Qué usan (7 días, sin ti)</h3><p class="muted small">Visitas a cada pantalla. Lo marcado como club no depende de la IA.</p>${rows}</section>
@@ -1203,7 +1203,7 @@ function shell() {
   </div>`;
   $("#tabbar").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) { if (tab === b.dataset.tab) $("#scroll").scrollTo({ top: 0, behavior: "smooth" }); go(b.dataset.tab); } };
   $("#me").onclick = () => openSheet("ajustes");
-  $("#inv").onclick = () => showInvite();
+  $("#inv").onclick = () => { store.set("inv-dot-off", 1); syncInvite(); showInvite(); };
   $("#fz").onclick = () => openSheet("fuerza");
   $("#back").onclick = () => sheetBack();
   const sc = $("#scroll");
@@ -2015,7 +2015,15 @@ document.addEventListener("visibilitychange", async () => { if (document.visibil
 // Para quien ya ha probado la app: al menos una salida analizada por el coach. flags.invite = false lo apaga a uno; true lo fuerza.
 const inviteOn = () => !!S.profile?.athlete_key && S.profile?.flags?.invite !== false
   && (S.profile?.flags?.invite === true || (S.rides || []).some(r => r.status === "analizada"));
-function syncInvite() { const b = $("#inv"); if (b) b.hidden = !inviteOn(); }
+// Punto rojo en el botón durante su primera semana, hasta que lo toque.
+function syncInvite() {
+  const b = $("#inv"); if (!b) return;
+  const on = inviteOn(); b.hidden = !on;
+  if (!on) return;
+  let since = +store.get("inv-dot-since", 0); if (!since) { since = Date.now(); store.set("inv-dot-since", since); }
+  const dot = !store.get("inv-dot-off", 0) && Date.now() - since < 7 * 864e5;
+  b.classList.toggle("dot", dot); b.setAttribute("aria-label", dot ? "Invitar a alguien (nuevo)" : "Invitar a alguien");
+}
 async function inviteEv(kind) {
   try { const { data } = await sb.auth.getSession(); const t = data.session?.access_token; if (!t) return;
     await fetch(SUPA_URL + "/functions/v1/waitlist?a=ev", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t, apikey: SUPA_KEY }, body: JSON.stringify({ kind }) });
