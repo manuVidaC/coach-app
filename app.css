@@ -710,8 +710,18 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .meter>div.oth{background:var(--othc)}
 .othkey{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:12px;color:var(--muted)}.othkey i{width:8px;height:8px;border-radius:2px;background:var(--othc)}
 .wk .bo{width:100%;max-width:26px;background:var(--othc);border-radius:4px 4px 0 0;opacity:.85}.wk .bo+.b{border-radius:0}
-.ride .pill.oth{background:var(--othc-soft);color:var(--othc);border:0}
+.ride .pill.oth.oth.oth{background:var(--othc-soft);color:var(--othc);border:0}
 .ride.othr{cursor:default}
 .d-oth{background:var(--othc)}
 .t-oth{background:var(--othc-soft);color:var(--othc)}
 .wk .bo{margin-bottom:-4px}
+
+/* v1.19: menú «+» y formulario de carrera/senderismo */
+.adim{position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.18)}
+.amenu{position:fixed;z-index:99;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:6px;min-width:210px}
+.amenu button{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:12px;font-size:16px;color:var(--fg);text-align:left}
+.amenu button+button{border-top:1px solid var(--line)}
+.amenu .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none}.amenu .ic svg{width:16px;height:16px}
+.amenu .i-str{background:var(--strc-soft);color:var(--strc)}.amenu .i-oth{background:var(--othc-soft);color:var(--othc)}
+.seg{display:flex;gap:8px}.seg .chip{flex:1;text-align:center}
+.iconbtn.fz svg{width:22px;height:22px}

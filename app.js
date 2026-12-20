@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.18.0";
+const VERSION = "1.19.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -41,6 +41,9 @@ const ICON = {
   plus: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.3 15.4A8 8 0 1 1 18 6.7"/><path d="M19.6 3.4v4.9h-4.9"/></svg>',
   chev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  run: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2v5M6 11l3-3h4l2 4 3 1"/></svg>',
+  hike: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l6-9 4 5 3-4 5 8z"/></svg>',
   dumbbell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>',
   lock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   alert: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5M12 17.2v.1"/></svg>',
@@ -351,7 +354,7 @@ async function loadAll() {
     sb.from("plans").select("data,updated_at").maybeSingle(),
     sb.from("strength_sessions").select("*").order("date", { ascending: false }).limit(120),
     sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 70 * 864e5))),
-    sb.from("other_activities").select("id,date,start_time,kind,title,moving_s,distance_m,elev_m,load").order("date", { ascending: false }).limit(120),
+    sb.from("other_activities").select("id,date,start_time,kind,title,moving_s,distance_m,elev_m,load,manual,from_app,rpe,note").order("date", { ascending: false }).limit(120),
   ]);
   if (p.error || r.error) throw p.error || r.error;
   sb.from("ride_chats").select("ride_id,questions").then(({ data }) => { if (!data) return; S.chatted = new Set(data.filter(x => x.questions > 0).map(x => x.ride_id)); if (tab === "salidas" && $("#content") && !location.hash) render(); });
@@ -381,7 +384,7 @@ function subscribe() {
 async function callFn(action, body) {
   const { data } = await sb.auth.getSession();
   const tok = data.session?.access_token;
-  const base = ["community", "share", "admin", "seen", "view"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : FN;
+  const base = ["community", "share", "admin", "seen", "view"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : action.startsWith("other_") ? SUPA_URL + "/functions/v1/other" : FN;
   const r = await fetch(`${base}?a=${action}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, apikey: SUPA_KEY }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: "red" }));
   return j;
@@ -398,7 +401,7 @@ const isQuality = r => { const m = r.metrics || {}; return (m.if || 0) >= target
 const OTH = { run: "Carrera", hike: "Senderismo" };
 const othIn = (a, b) => (S.other || []).filter(x => { const d = pd(x.date); return d >= a && d < b; });
 const othLoad = k => { const a = pd(k), b = new Date(a); b.setDate(b.getDate() + 7); return othIn(a, b).reduce((s, x) => s + (Number(x.load) || 0), 0); };
-const othMeta = x => [x.moving_s ? (x.moving_s < 3600 ? Math.round(x.moving_s / 60) + " min" : fmtH(x.moving_s / 3600)) : null, x.distance_m ? dec(x.distance_m / 1000, 1) + " km" : null, x.elev_m ? Math.round(x.elev_m) + " m" : null].filter(Boolean).join(" · ");
+const othMeta = x => [x.moving_s ? (x.moving_s < 3600 ? Math.round(x.moving_s / 60) + " min" : fmtH(x.moving_s / 3600)) : null, x.distance_m ? dec(x.distance_m / 1000, 1) + " km" : null, x.elev_m ? Math.round(x.elev_m) + " m" : null, x.manual ? "a mano" : null].filter(Boolean).join(" · ");
 function weekState() {
   const t = target(), mon = monday(today()), key = iso(mon), end = new Date(mon); end.setDate(end.getDate() + 7);
   const inW = S.rides.filter(r => { const d = pd(r.date); return d >= mon && d < end; });
@@ -785,7 +788,7 @@ function ridesView() {
   const row = it => {
     const d = pd(it.d), dt = `<div class="date"><b>${d.getDate()}</b><span>${MON[d.getMonth()]} · ${DAYS[d.getDay()]}</span></div>`;
     if (it.k === "b") { const x = it.x; return `<button class="ride blocked" data-blocked="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">${ICON.lock}${x.time ? "Salida de las " + esc(hm(x.time)) : "Salida"}</p><p class="m">No me llega · toca para desbloquear</p></div><span class="pill blk">${ICON.alert}Bloqueada</span></button>`; }
-    if (it.k === "o") { const x = it.x; return `<div class="ride othr">${dt}<div style="min-width:0"><p class="t">${esc(x.title || OTH[x.kind])}</p><p class="m">${esc(othMeta(x))}</p></div><span class="pill oth">${OTH[x.kind]}</span></div>`; }
+    if (it.k === "o") { const x = it.x, tag = x.from_app ? "button" : "div"; return `<${tag} class="ride${x.from_app ? "" : " othr"}"${x.from_app ? ` data-other="${esc(x.id)}"` : ""}>${dt}<div style="min-width:0"><p class="t">${esc(x.title || OTH[x.kind])}</p><p class="m">${esc(othMeta(x))}</p></div><span class="pill oth">${OTH[x.kind]}</span></${tag}>`; }
     if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride" data-strength="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · esfuerzo ${x.rpe}${z ? " · " + esc(z) : ""}</p></div><span class="pill str">Fuerza</span></button>`; }
     const r = it.x, m = r.metrics || {}, st = PILL[r.status] || PILL.pendiente;
     return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="rtail">${S.chatted?.has(r.id) ? CHATB : ""}<span class="pill ${st[0]}">${st[1]}</span></span></button>`;
@@ -1163,7 +1166,7 @@ function ago(iso) {
 const VIEW_LABEL = { "tab:semana": "Coach", "tab:salidas": "Salidas", "tab:grupeta": "Grupeta", "tab:plan": "Plan",
   "hoja:salida": "Ficha de salida", "hoja:chat_salida": "Chat de la salida", "hoja:chat_coach": "Chat con el coach", "hoja:subidas": "Subidas del club",
   "hoja:miembro_grupeta": "Ficha de un compañero", "hoja:compartir": "Qué comparto", "hoja:dias": "Mis días", "hoja:entreno": "Detalle del entreno",
-  "hoja:fuerza": "Fuerza", "hoja:ajustes": "Ajustes", "hoja:bloqueada": "Salida bloqueada", "hoja:subir": "Subir salida",
+  "hoja:fuerza": "Fuerza", "hoja:otra": "Otra actividad", "hoja:ajustes": "Ajustes", "hoja:bloqueada": "Salida bloqueada", "hoja:subir": "Subir salida",
   "accion:ciclocomputador": "Enviar al ciclocomputador", "accion:calendario_intervals": "Calendario de intervals", "accion:ver_segmento": "Ver segmento" };
 function usageCards(v) {
   if (!v) return "";
@@ -1199,7 +1202,7 @@ function adminView(a) {
 /* ---------- Shell, navegación y gestos ---------- */
 function shell() {
   root.innerHTML = `<div class="app">
-    <div class="topbar" id="topbar"><span class="row" style="gap:2px;align-items:center"><button class="iconbtn rf" id="rf" aria-label="Buscar salidas nuevas">${ICON.refresh}</button><span class="beta sm">Beta</span></span><span class="t" id="tt"></span><span class="row" style="gap:2px;align-items:center"><button class="iconbtn fz" id="fz" aria-label="Añadir sesión de fuerza" style="visibility:hidden">${ICON.dumbbell}<span class="fzp" aria-hidden="true">+</span></button><button class="iconbtn" id="inv" aria-label="Invitar a alguien" hidden>${ICON.invite}</button><button class="iconbtn" id="me" aria-label="Ajustes">${avatarHTML(S.profile?.name || session.user.email, S.profile?.avatar_url, 32)}</button></span></div>
+    <div class="topbar" id="topbar"><span class="row" style="gap:2px;align-items:center"><button class="iconbtn rf" id="rf" aria-label="Buscar salidas nuevas">${ICON.refresh}</button><span class="beta sm">Beta</span></span><span class="t" id="tt"></span><span class="row" style="gap:2px;align-items:center"><button class="iconbtn fz" id="fz" aria-label="Añadir actividad" aria-haspopup="menu" style="visibility:hidden">${ICON.plus}</button><button class="iconbtn" id="inv" aria-label="Invitar a alguien" hidden>${ICON.invite}</button><button class="iconbtn" id="me" aria-label="Ajustes">${avatarHTML(S.profile?.name || session.user.email, S.profile?.avatar_url, 32)}</button></span></div>
     <main class="scroll" id="scroll"><div class="content" id="content"></div></main>
     <nav class="tabbar" id="tabbar">
       <button class="tab" data-tab="semana">${ICON.semana}<span>Coach</span></button>
@@ -1213,7 +1216,7 @@ function shell() {
   $("#tabbar").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) { if (tab === b.dataset.tab) $("#scroll").scrollTo({ top: 0, behavior: "smooth" }); go(b.dataset.tab); } };
   $("#me").onclick = () => openSheet("ajustes");
   $("#inv").onclick = () => { store.set("inv-dot-off", 1); syncInvite(); showInvite(); };
-  $("#fz").onclick = () => openSheet("fuerza");
+  $("#fz").onclick = e => { e.stopPropagation(); addMenu(); };
   $("#back").onclick = () => sheetBack();
   const sc = $("#scroll");
   sc.addEventListener("scroll", () => $("#topbar").classList.toggle("scrolled", sc.scrollTop > 30), { passive: true });
@@ -1230,6 +1233,7 @@ function onContentClick(e) {
   const bk = e.target.closest("[data-blocked]"); if (bk) { openSheet("b-" + bk.dataset.blocked); return; }
   if (e.target.closest("[data-blk-hide]")) { store.set("coach-blk-hide", S.profile?.sync_issue?.activity_id || ""); render(); return; }
   if (e.target.closest("[data-new-strength]")) { openSheet("fuerza"); return; }
+  const oa = e.target.closest("[data-other]"); if (oa) { openSheet("o-" + oa.dataset.other); return; }
   const ch = e.target.closest("[data-chat]"); if (ch) { openSheet("c-" + ch.dataset.chat); return; }
   if (e.target.closest("[data-gosem]")) { history.replaceState(null, "", location.pathname); renderSheet(); go("semana"); return; }
   const t = e.target.closest("[data-tab]"); if (t) { go(t.dataset.tab); return; }
@@ -1290,6 +1294,12 @@ function renderSheet() {
     const x = h === "fuerza" ? null : (S.strength || []).find(y => y.id === h.slice(2));
     $("#st").textContent = x ? "Editar fuerza" : "Nueva sesión de fuerza"; $("#back-l").textContent = "Volver"; sc.dataset.id = h;
     sc.innerHTML = strengthForm(x); wireStrength(x);
+  } else if (h === "otra-run" || h === "otra-hike" || h.startsWith("o-")) {
+    if (sc.dataset.id === h && sh.classList.contains("on")) return;
+    const x = h.startsWith("o-") ? (S.other || []).find(y => y.id === h.slice(2) && y.from_app) : null;
+    $("#st").textContent = x ? "Editar actividad" : "Nueva actividad"; $("#back-l").textContent = "Volver"; sc.dataset.id = h;
+    if (h.startsWith("o-") && !x) { sc.innerHTML = `<div class="empty">Esta actividad ya no está.</div>`; return; }
+    sc.innerHTML = otherForm(x, h === "otra-run" ? "run" : "hike"); wireOther(x);
   } else if (h === "bloqueada" || h === "subir" || h.startsWith("b-")) {
     $("#back-l").textContent = "Volver"; $("#st").textContent = h === "subir" ? "Subir salida" : "Salida bloqueada";
     if (!(upBusy && sc.dataset.id === h && sh.classList.contains("on"))) { sc.dataset.id = h; sc.innerHTML = blockedView(h); }
@@ -1449,6 +1459,70 @@ function strengthForm(x) {
     <button class="btn primary block" id="f-save">${x ? "Guardar cambios" : "Guardar sesión"}</button>
     ${x ? `<button class="btn block" id="f-del" style="color:var(--hot)">Eliminar sesión</button>` : ""}
   </section>`;
+}
+/* ---------- Carrera y senderismo a mano (v1.19) ---------- */
+function addMenu() {
+  if ($("#amenu")) { closeMenu(); return; }
+  const b = $("#fz").getBoundingClientRect();
+  document.body.insertAdjacentHTML("beforeend", `<div class="adim" id="adim"></div><div class="amenu" id="amenu" role="menu" style="top:${Math.round(b.bottom + 6)}px;right:${Math.max(8, Math.round(innerWidth - b.right))}px">
+    <button role="menuitem" data-add="fuerza"><span class="ic i-str">${ICON.dumbbell}</span>Fuerza</button>
+    <button role="menuitem" data-add="otra-run"><span class="ic i-oth">${ICON.run}</span>Carrera</button>
+    <button role="menuitem" data-add="otra-hike"><span class="ic i-oth">${ICON.hike}</span>Senderismo</button></div>`);
+  $("#adim").onclick = closeMenu;
+  $("#amenu").onclick = e => { const a = e.target.closest("[data-add]"); if (!a) return; closeMenu(); openSheet(a.dataset.add); };
+}
+function closeMenu() { $("#amenu")?.remove(); $("#adim")?.remove(); }
+let FO = null;
+function otherForm(x, kind) {
+  const t = iso(today()), y = (() => { const d = today(); d.setDate(d.getDate() - 1); return iso(d); })();
+  FO = x ? { id: x.id, kind: x.kind, date: x.date, minutes: Math.round((x.moving_s || 0) / 60), km: x.distance_m ? Math.round(x.distance_m / 100) / 10 : "", rpe: x.rpe || 5 }
+         : { kind, date: t, minutes: kind === "run" ? 45 : 120, km: "", rpe: 5 };
+  const chip = (grp, v, on, lab) => `<button type="button" class="chip ${on ? "on" : ""}" data-o${grp}="${esc(v)}">${esc(lab ?? v)}</button>`;
+  const mins = FO.kind === "run" ? [30, 45, 60, 90] : [60, 120, 180, 240];
+  return `<header><p class="eyebrow">${x ? "Añadida a mano" : "Otra actividad"}</p><h1>${x ? "Editar actividad" : "¿Qué has hecho?"}</h1></header>
+  <section class="card">
+    <div class="field"><span class="lab">Actividad</span><div class="seg">${chip("kind", "run", FO.kind === "run", "Carrera")}${chip("kind", "hike", FO.kind === "hike", "Senderismo")}</div></div>
+    <div class="field"><span class="lab">Día</span><div class="chips">${chip("date", t, FO.date === t, "Hoy")}${chip("date", y, FO.date === y, "Ayer")}<input type="date" id="o-date" value="${FO.date}" max="${t}" aria-label="Otro día"></div></div>
+    <div class="field"><span class="lab">Duración</span><div class="chips" id="o-mins">${mins.map(m => chip("min", m, FO.minutes === m, m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) : ""))).join("")}<input type="number" id="o-min" inputmode="numeric" min="5" max="900" value="${FO.minutes}" aria-label="Minutos"></div></div>
+    <div class="field"><span class="lab">Distancia (opcional)</span><div class="chips"><input type="number" id="o-km" inputmode="decimal" min="0" max="200" step="0.1" value="${FO.km}" style="width:96px" aria-label="Kilómetros"><span class="muted">km</span></div></div>
+    <div class="field"><span class="lab">Esfuerzo <strong id="o-rpe-v">${FO.rpe}</strong>/10</span><input type="range" id="o-rpe" min="1" max="10" step="1" value="${FO.rpe}"><div class="row between small muted"><span>Suave</span><span>Al límite</span></div></div>
+    <p class="ferr" id="o-err" role="alert"></p>
+    <button class="btn primary block" id="o-save">${x ? "Guardar cambios" : "Guardar"}</button>
+    ${x ? `<button class="btn block" id="o-del" style="color:var(--hot)">Eliminar actividad</button>` : ""}
+  </section>`;
+}
+function wireOther(x) {
+  const sc = $("#scontent"), err = $("#o-err");
+  const setChip = (grp, v) => sc.querySelectorAll(`[data-o${grp}]`).forEach(b => b.classList.toggle("on", b.dataset["o" + grp] === String(v)));
+  sc.querySelectorAll("[data-okind]").forEach(b => b.onclick = () => { FO.kind = b.dataset.okind; setChip("kind", FO.kind); });
+  sc.querySelectorAll("[data-odate]").forEach(b => b.onclick = () => { FO.date = b.dataset.odate; $("#o-date").value = FO.date; setChip("date", FO.date); });
+  $("#o-date").onchange = e => { FO.date = e.target.value; setChip("date", FO.date); };
+  sc.querySelectorAll("[data-omin]").forEach(b => b.onclick = () => { FO.minutes = +b.dataset.omin; $("#o-min").value = FO.minutes; setChip("min", FO.minutes); err.textContent = ""; });
+  $("#o-min").oninput = e => { FO.minutes = Math.round(+e.target.value || 0); setChip("min", FO.minutes); err.textContent = ""; };
+  $("#o-km").oninput = e => { FO.km = e.target.value; };
+  $("#o-rpe").oninput = e => { FO.rpe = +e.target.value; $("#o-rpe-v").textContent = FO.rpe; };
+  $("#o-save").onclick = async () => {
+    if (!(FO.minutes >= 5 && FO.minutes <= 900)) { err.textContent = "Pon una duración entre 5 min y 15 h."; $("#o-min").focus(); return; }
+    if (!FO.date || FO.date > iso(today())) { err.textContent = "Elige un día de hoy hacia atrás."; return; }
+    const km = String(FO.km).trim() === "" ? null : +String(FO.km).replace(",", ".");
+    if (km !== null && !(km >= 0 && km <= 200)) { err.textContent = "Revisa la distancia."; return; }
+    const btn = $("#o-save"); btn.disabled = true; btn.textContent = "Guardando…";
+    const res = await callFn("other_save", { id: FO.id, kind: FO.kind, date: FO.date, minutes: FO.minutes, km, rpe: FO.rpe });
+    btn.disabled = false; btn.textContent = x ? "Guardar cambios" : "Guardar";
+    if (!res.ok) { err.textContent = res.error === "red" ? "Sin conexión. Inténtalo en un momento." : res.error === "limite" ? "Has llegado al máximo de hoy." : "No se pudo guardar. Revisa los datos e inténtalo otra vez."; return; }
+    try { await loadAll(); } catch {}
+    toast(res.intervals ? "Guardada y enviada a intervals.icu" : "Actividad guardada");
+    $("#scontent").dataset.id = ""; sheetBack(); render();
+  };
+  const del = $("#o-del");
+  if (del) del.onclick = async () => {
+    if (!del.dataset.confirm) { del.dataset.confirm = "1"; del.textContent = "Toca otra vez para eliminarla"; setTimeout(() => { if (del.isConnected) { delete del.dataset.confirm; del.textContent = "Eliminar actividad"; } }, 4000); return; }
+    del.disabled = true;
+    const res = await callFn("other_delete", { id: x.id });
+    if (!res.ok) { del.disabled = false; err.textContent = "No se pudo eliminar. Inténtalo otra vez."; return; }
+    S.other = (S.other || []).filter(y => y.id !== x.id); saveCache();
+    toast("Actividad eliminada"); $("#scontent").dataset.id = ""; sheetBack(); render();
+  };
 }
 function bodies() { return bodySvg("front", FS.zones, "Frente") + bodySvg("back", FS.zones, "Espalda"); }
 function wireStrength(x) {
@@ -1963,7 +2037,7 @@ function planView() {
   }
   const items = calItems(sel), sd = pd(sel);
   const detail = items.length ? items.map(o => {
-    if (o.k === "oth") return `<div class="calit plain"><span class="tagc t-oth">${OTH[o.x.kind]}</span><b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></div>`;
+    if (o.k === "oth") return o.x.from_app ? `<button class="calit" data-other="${esc(o.x.id)}"><span class="tagc t-oth">${OTH[o.x.kind]}</span><b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></button>` : `<div class="calit plain"><span class="tagc t-oth">${OTH[o.x.kind]}</span><b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></div>`;
     if (o.k === "str") return `<button class="calit" data-strength="${o.x.id}"><span class="tagc t-str">Fuerza</span><b>${esc(o.x.kind)}</b><span class="muted small">${o.x.minutes} min</span></button>`;
     if (o.k === "ride") { const r = o.x, m = r.metrics || {}; return `<button class="calit" data-ride="${r.id}"><span class="tagc ${r.status === "analizada" || r.status === "historial" ? "t-ok" : "t-pend"}">${r.status === "pendiente" ? "Pendiente" : r.status === "en_cola" ? "En cola" : "Analizada"}</span><b>${esc(r.title || "Salida")}</b><span class="muted small">${m.km != null ? dec(m.km, 1) : "–"} km · ${esc(m.moving || "")}</span></button>`; }
     const p = o.x, s = p.entreno ? { date: sel, tipo: p.tipo, entreno: p.entreno, icu_event: p.icu_event, week: iso(monday(sd)) } : null;
@@ -2051,7 +2125,7 @@ function trackView(name) {
 function viewOfHash(h) {
   if (!h || h === "uso") return null;
   if (h.startsWith("r-")) return "salida"; if (h.startsWith("c-")) return "chat_salida"; if (h.startsWith("m-")) return "miembro_grupeta";
-  if (h.startsWith("wo-")) return "entreno"; if (h.startsWith("f-")) return "fuerza"; if (h.startsWith("b-")) return "bloqueada";
+  if (h.startsWith("wo-")) return "entreno"; if (h.startsWith("f-")) return "fuerza"; if (h.startsWith("o-") || h.startsWith("otra-")) return "otra"; if (h.startsWith("b-")) return "bloqueada";
   if (h === "coach") return "chat_coach";
   return /^[a-z_]{1,30}$/.test(h) ? h : null;
 }
