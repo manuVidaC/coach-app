@@ -702,3 +702,16 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 /* Punto de novedad en un botón de icono */
 .iconbtn{position:relative}
 .iconbtn.dot::after{content:"";position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--card)}
+
+/* v1.18: carrera y senderismo (solo carga, sin análisis) */
+:root{--othc:#e08a3c;--othc-soft:#f8e6d4}
+@media (prefers-color-scheme:dark){:root{--othc:#f0a866;--othc-soft:#3a2a1c}}
+.meter.two{display:flex}.meter.two>div{border-radius:0}.meter.two>div:first-child{border-radius:6px 0 0 6px}.meter.two>div:last-child{border-radius:0 6px 6px 0}.meter.two>div:only-child{border-radius:6px}
+.meter>div.oth{background:var(--othc)}
+.othkey{display:flex;align-items:center;gap:6px;margin:6px 0 0;font-size:12px;color:var(--muted)}.othkey i{width:8px;height:8px;border-radius:2px;background:var(--othc)}
+.wk .bo{width:100%;max-width:26px;background:var(--othc);border-radius:4px 4px 0 0;opacity:.85}.wk .bo+.b{border-radius:0}
+.ride .pill.oth{background:var(--othc-soft);color:var(--othc);border:0}
+.ride.othr{cursor:default}
+.d-oth{background:var(--othc)}
+.t-oth{background:var(--othc-soft);color:var(--othc)}
+.wk .bo{margin-bottom:-4px}

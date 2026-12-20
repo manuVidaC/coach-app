@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.17.1";
+const VERSION = "1.18.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -28,7 +28,7 @@ let installEvt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; const b = document.getElementById("inst"); if (b) b.hidden = false; });
 const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 
-const S = Object.assign({ rides: [], weeks: {}, plan: null, profile: null, strength: [] }, store.get("coach-cache", {}));
+const S = Object.assign({ rides: [], weeks: {}, plan: null, profile: null, strength: [], other: [] }, store.get("coach-cache", {}));
 let session = null, tab = store.get("coach-tab", "semana"), channel = null;
 
 const ICON = {
@@ -341,20 +341,21 @@ function importCard() {
 }
 
 /* ---------- Datos ---------- */
-function saveCache() { store.set("coach-cache", { rides: S.rides, weeks: S.weeks, plan: S.plan, profile: S.profile, strength: S.strength }); }
+function saveCache() { store.set("coach-cache", { rides: S.rides, weeks: S.weeks, plan: S.plan, profile: S.profile, strength: S.strength, other: S.other }); }
 async function loadAll() {
   const uid = session.user.id;
-  const [p, r, w, pl, st, av] = await Promise.all([
+  const [p, r, w, pl, st, av, ot] = await Promise.all([
     sb.from("profiles").select("*").eq("id", uid).maybeSingle(),
     sb.from("rides").select("id,date,title,status,metrics,climbs,insights,plan,intervals_url,feedback,analysis").order("date", { ascending: false }).limit(120),
     sb.from("weeks").select("*").order("week_start", { ascending: true }),
     sb.from("plans").select("data,updated_at").maybeSingle(),
     sb.from("strength_sessions").select("*").order("date", { ascending: false }).limit(120),
     sb.from("availability").select("*").gte("week_start", iso(new Date(Date.now() - 70 * 864e5))),
+    sb.from("other_activities").select("id,date,start_time,kind,title,moving_s,distance_m,elev_m,load").order("date", { ascending: false }).limit(120),
   ]);
   if (p.error || r.error) throw p.error || r.error;
   sb.from("ride_chats").select("ride_id,questions").then(({ data }) => { if (!data) return; S.chatted = new Set(data.filter(x => x.questions > 0).map(x => x.ride_id)); if (tab === "salidas" && $("#content") && !location.hash) render(); });
-  S.profile = p.data; S.rides = r.data || []; S.weeks = {}; (w.data || []).forEach(x => (S.weeks[x.week_start] = x)); S.plan = pl.data?.data || null; S.strength = st.data || []; S.avail = {}; (av?.data || []).forEach(x => (S.avail[x.week_start] = x));
+  S.profile = p.data; S.rides = r.data || []; S.weeks = {}; (w.data || []).forEach(x => (S.weeks[x.week_start] = x)); S.plan = pl.data?.data || null; S.strength = st.data || []; S.other = ot?.data || []; S.avail = {}; (av?.data || []).forEach(x => (S.avail[x.week_start] = x));
   saveCache();
   pauseCheck();
 }
@@ -373,6 +374,7 @@ function subscribe() {
     .on("postgres_changes", { event: "*", schema: "public", table: "weeks", filter: "user_id=eq." + uid }, later)
     .on("postgres_changes", { event: "*", schema: "public", table: "plans", filter: "user_id=eq." + uid }, later)
     .on("postgres_changes", { event: "*", schema: "public", table: "strength_sessions", filter: "user_id=eq." + uid }, later)
+    .on("postgres_changes", { event: "*", schema: "public", table: "other_activities", filter: "user_id=eq." + uid }, later)
     .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: "id=eq." + uid }, later)
     .subscribe();
 }
@@ -392,13 +394,19 @@ const legsLevel = x => Math.max(0, ...LEG_ZONES.map(k => (x.zones || {})[k] || 0
 const isLong = r => { const m = r.metrics || {}, t = target(); return hrs(m.moving) >= t.long_min_h || (m.kj || 0) >= t.long_min_kj; };
 const isHard = r => { const m = r.metrics || {}; return (m.if || 0) >= 0.82 || (m.load || 0) >= 150; };
 const isQuality = r => { const m = r.metrics || {}; return (m.if || 0) >= target().quality_if && hrs(m.moving) >= 0.75; };
+// Carrera y senderismo (v1.18): llegan de intervals solo como resumen; suman carga, no son salidas.
+const OTH = { run: "Carrera", hike: "Senderismo" };
+const othIn = (a, b) => (S.other || []).filter(x => { const d = pd(x.date); return d >= a && d < b; });
+const othLoad = k => { const a = pd(k), b = new Date(a); b.setDate(b.getDate() + 7); return othIn(a, b).reduce((s, x) => s + (Number(x.load) || 0), 0); };
+const othMeta = x => [x.moving_s ? (x.moving_s < 3600 ? Math.round(x.moving_s / 60) + " min" : fmtH(x.moving_s / 3600)) : null, x.distance_m ? dec(x.distance_m / 1000, 1) + " km" : null, x.elev_m ? Math.round(x.elev_m) + " m" : null].filter(Boolean).join(" · ");
 function weekState() {
   const t = target(), mon = monday(today()), key = iso(mon), end = new Date(mon); end.setDate(end.getDate() + 7);
   const inW = S.rides.filter(r => { const d = pd(r.date); return d >= mon && d < end; });
   const load = inW.reduce((a, r) => a + (r.metrics?.load || 0), 0), h = inW.reduce((a, r) => a + hrs(r.metrics?.moving), 0);
   const left = 6 - ((today().getDay() + 6) % 7);
   const strW = (S.strength || []).filter(x => { const d = pd(x.date); return d >= mon && d < end; });
-  return { key, mon, inW, strW, load, h, pct: Math.round(load / t.load * 100), long: inW.some(isLong), quality: inW.some(isQuality), left, t };
+  const othW = othIn(mon, end), oLoad = othW.reduce((a, x) => a + (Number(x.load) || 0), 0);
+  return { key, mon, inW, strW, othW, oLoad, load, h, pct: Math.round((load + oLoad) / t.load * 100), long: inW.some(isLong), quality: inW.some(isQuality), left, t };
 }
 function nextAdvice(w) {
   const s = [...S.rides].sort((a, b) => b.date.localeCompare(a.date)), last = s[0], prev = s[1], out = [];
@@ -608,8 +616,8 @@ document.addEventListener("click", async e => {
 });
 function weekView() {
   const w = weekState(), t = w.t, adv = nextAdvice(w), coach = S.weeks[w.key]?.advice;
-  const past = Object.keys(S.weeks).filter(k => k < w.key).sort().slice(-7).map(k => ({ k, load: S.weeks[k].load || 0 }));
-  past.push({ k: w.key, load: w.load, cur: 1 });
+  const past = Object.keys(S.weeks).filter(k => k < w.key).sort().slice(-7).map(k => ({ k, load: S.weeks[k].load || 0, o: othLoad(k) }));
+  past.push({ k: w.key, load: w.load, o: w.oLoad, cur: 1 });
   const mx = Math.max(t.load * 1.15, ...past.map(p => p.load)), e = new Date(w.mon); e.setDate(e.getDate() + 6);
   const pushCard = standalone && "PushManager" in window && Notification.permission === "default"
     ? `<section class="card"><h3>Activa los avisos</h3><p class="muted">Te aviso cuando sincronices una salida, para que me cuentes cómo fue.</p><button class="btn primary" id="push-on">Activar avisos</button></section>` : "";
@@ -636,7 +644,7 @@ function weekView() {
   <section class="card"><h3>Carga por semana</h3>
     <div class="weeks" role="img" aria-label="Carga de las últimas semanas frente al objetivo de ${t.load}">
       <div class="target" style="bottom:${t.load / mx * 96 + 18}px"></div>
-      ${past.map(p => { const d = pd(p.k); return `<div class="wk ${p.cur ? "cur" : ""}"><span>${nf(p.load)}</span><div class="b" style="height:${Math.max(2, p.load / mx * 96)}px"></div><span>${d.getDate()}/${d.getMonth() + 1}</span></div>`; }).join("")}
+      ${past.map(p => { const d = pd(p.k); return `<div class="wk ${p.cur ? "cur" : ""}"><span>${nf(p.load + (p.o || 0))}</span>${p.o ? `<div class="bo" style="height:${Math.max(2, p.o / mx * 96)}px"></div>` : ""}<div class="b" style="height:${Math.max(2, p.load / mx * 96)}px"></div><span>${d.getDate()}/${d.getMonth() + 1}</span></div>`; }).join("")}
     </div>
     <p class="legend"><span><i style="border-top:2px dashed var(--muted);height:0;width:14px;border-radius:0"></i>Objetivo ${nf(t.load)}</span></p>
   </section>`;
@@ -773,10 +781,11 @@ const CHATB = '<svg class="rchat" width="18" height="18" viewBox="0 0 24 24" fil
 const PILL = { en_cola: ["cola", CLOCK + "En cola"], pendiente: ["pend", "Pendiente"], analizada: ["ok", "Analizada"], historial: ["hist", "Historial"] };
 function ridesView() {
   const pend = S.rides.filter(r => r.status === "pendiente").length;
-  const items = [...S.rides.map(r => ({ k: "r", d: r.date, x: r })), ...(S.strength || []).map(x => ({ k: "f", d: x.date, x })), ...blocked().filter(x => x.date).map(x => ({ k: "b", d: x.date, x }))].sort((a, b) => b.d.localeCompare(a.d) || (a.k === "b" ? -1 : b.k === "b" ? 1 : a.k === "f" ? 1 : -1));
+  const items = [...S.rides.map(r => ({ k: "r", d: r.date, x: r })), ...(S.strength || []).map(x => ({ k: "f", d: x.date, x })), ...blocked().filter(x => x.date).map(x => ({ k: "b", d: x.date, x })), ...(S.other || []).map(x => ({ k: "o", d: x.date, x }))].sort((a, b) => b.d.localeCompare(a.d) || (a.k === "b" ? -1 : b.k === "b" ? 1 : a.k === "f" ? 1 : -1));
   const row = it => {
     const d = pd(it.d), dt = `<div class="date"><b>${d.getDate()}</b><span>${MON[d.getMonth()]} · ${DAYS[d.getDay()]}</span></div>`;
     if (it.k === "b") { const x = it.x; return `<button class="ride blocked" data-blocked="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">${ICON.lock}${x.time ? "Salida de las " + esc(hm(x.time)) : "Salida"}</p><p class="m">No me llega · toca para desbloquear</p></div><span class="pill blk">${ICON.alert}Bloqueada</span></button>`; }
+    if (it.k === "o") { const x = it.x; return `<div class="ride othr">${dt}<div style="min-width:0"><p class="t">${esc(x.title || OTH[x.kind])}</p><p class="m">${esc(othMeta(x))}</p></div><span class="pill oth">${OTH[x.kind]}</span></div>`; }
     if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride" data-strength="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · esfuerzo ${x.rpe}${z ? " · " + esc(z) : ""}</p></div><span class="pill str">Fuerza</span></button>`; }
     const r = it.x, m = r.metrics || {}, st = PILL[r.status] || PILL.pendiente;
     return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="rtail">${S.chatted?.has(r.id) ? CHATB : ""}<span class="pill ${st[0]}">${st[1]}</span></span></button>`;
@@ -1738,9 +1747,9 @@ function askCard() {
 
 function weekView() {
   const w = weekState(), t = w.t, wk = S.stripWk || 0;
-  const past = Object.keys(S.weeks).filter(k => k < w.key).sort().slice(-7).map(k => ({ k, load: S.weeks[k].load || 0 }));
-  past.push({ k: w.key, load: w.load, cur: 1 });
-  const mx = Math.max(t.load * 1.15, ...past.map(p => p.load));
+  const past = Object.keys(S.weeks).filter(k => k < w.key).sort().slice(-7).map(k => ({ k, load: S.weeks[k].load || 0, o: othLoad(k) }));
+  past.push({ k: w.key, load: w.load, o: w.oLoad, cur: 1 });
+  const mx = Math.max(t.load * 1.15, ...past.map(p => p.load + (p.o || 0)));
   const pushCard = standalone && "PushManager" in window && Notification.permission === "default"
     ? `<section class="card"><h3>Activa los avisos</h3><p class="muted">Te aviso cuando sincronices una salida, para que me cuentes cómo fue.</p><button class="btn primary" id="push-on">Activar avisos</button></section>` : "";
   return `${importCard()}${pushCard}
@@ -1748,7 +1757,7 @@ function weekView() {
     <div class="whead2"><h2>Tu semana</h2><span id="wrange">${rangeTxt(w, wk)}</span></div>
     ${stripHTML(w)}
     ${checksHTML(w)}
-    <div class="load2"><div><span>Carga</span><span>${nf(w.load)} de ${nf(t.load)}</span></div><div class="meter" role="img" aria-label="Carga ${w.pct} % del objetivo"><div style="width:${Math.min(100, w.pct)}%"></div></div></div>
+    <div class="load2"><div><span>Carga</span><span>${nf(w.load + w.oLoad)} de ${nf(t.load)}</span></div><div class="meter two" role="img" aria-label="Carga ${w.pct} % del objetivo"><div style="width:${Math.min(100, w.load / t.load * 100)}%"></div>${w.oLoad ? `<div class="oth" style="width:${Math.max(0, Math.min(100 - w.load / t.load * 100, w.oLoad / t.load * 100))}%"></div>` : ""}</div>${w.oLoad ? `<p class="othkey"><i></i>${nf(w.oLoad)} de ${w.othW.some(x => x.kind === "run") ? (w.othW.some(x => x.kind === "hike") ? "carrera y senderismo" : "carrera") : "senderismo"}</p>` : ""}</div>
     ${(() => { const k2 = [w.key, iso(addD(w.mon, 7))].find(weekDirty); if (!k2) return ""; const a = pd(k2); return `<div class="warnline"><span>Días cambiados${k2 === w.key ? "" : " (semana del " + a.getDate() + ")"}</span><button class="link inline" id="replan" data-wk="${k2}">Replanificar</button></div>`; })()}
     <button class="mydays" data-open="dias"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>Mis días<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   </section>
@@ -1757,7 +1766,7 @@ function weekView() {
   <section class="card"><h3>Carga por semana</h3>
     <div class="weeks" role="img" aria-label="Carga de las últimas semanas frente al objetivo de ${t.load}">
       <div class="target" style="bottom:${t.load / mx * 96 + 18}px"></div>
-      ${past.map(p => { const d = pd(p.k); return `<div class="wk ${p.cur ? "cur" : ""}"><span>${nf(p.load)}</span><div class="b" style="height:${Math.max(2, p.load / mx * 96)}px"></div><span>${d.getDate()}/${d.getMonth() + 1}</span></div>`; }).join("")}
+      ${past.map(p => { const d = pd(p.k); return `<div class="wk ${p.cur ? "cur" : ""}"><span>${nf(p.load + (p.o || 0))}</span>${p.o ? `<div class="bo" style="height:${Math.max(2, p.o / mx * 96)}px"></div>` : ""}<div class="b" style="height:${Math.max(2, p.load / mx * 96)}px"></div><span>${d.getDate()}/${d.getMonth() + 1}</span></div>`; }).join("")}
     </div>
   </section>`;
 }
@@ -1930,6 +1939,7 @@ document.addEventListener("click", e => {
 function calItems(k) {
   const out = [];
   (S.strength || []).filter(x => x.date === k).forEach(x => out.push({ k: "str", x }));
+  (S.other || []).filter(x => x.date === k).forEach(x => out.push({ k: "oth", x }));
   S.rides.filter(r => r.date === k).forEach(r => out.push({ k: "ride", x: r }));
   const p = dayPlan(k), td = iso(today());
   if (p && !isRest(p) && !(p.from === "hecho") && !out.some(o => o.k === "ride")) out.push({ k: k >= td ? "plan" : "miss", x: p });
@@ -1940,11 +1950,11 @@ function planView() {
   const off = S.calOff || 0, base = new Date(today().getFullYear(), today().getMonth() + off, 1);
   const first = monday(base), td = iso(today()), sel = S.calDay || td;
   const MONL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-  const dot = { ride: "d-ride", str: "d-str", plan: "d-plan", miss: "d-miss" };
+  const dot = { ride: "d-ride", str: "d-str", oth: "d-oth", plan: "d-plan", miss: "d-miss" };
   let rows = "";
   for (let w = 0; w < 6; w++) {
     const wm = addD(first, 7 * w); if (w > 3 && wm.getMonth() !== base.getMonth()) break;
-    const load = S.weeks[iso(wm)]?.load;
+    const load = (S.weeks[iso(wm)]?.load || 0) + othLoad(iso(wm));
     rows += `<div class="calrow">${Array.from({ length: 7 }, (_, i) => {
       const d = addD(wm, i), k = iso(d), inM = d.getMonth() === base.getMonth(), it = calItems(k);
       const wo = it.some(o => o.x?.entreno || o.k === "wo");
@@ -1953,6 +1963,7 @@ function planView() {
   }
   const items = calItems(sel), sd = pd(sel);
   const detail = items.length ? items.map(o => {
+    if (o.k === "oth") return `<div class="calit plain"><span class="tagc t-oth">${OTH[o.x.kind]}</span><b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></div>`;
     if (o.k === "str") return `<button class="calit" data-strength="${o.x.id}"><span class="tagc t-str">Fuerza</span><b>${esc(o.x.kind)}</b><span class="muted small">${o.x.minutes} min</span></button>`;
     if (o.k === "ride") { const r = o.x, m = r.metrics || {}; return `<button class="calit" data-ride="${r.id}"><span class="tagc ${r.status === "analizada" || r.status === "historial" ? "t-ok" : "t-pend"}">${r.status === "pendiente" ? "Pendiente" : r.status === "en_cola" ? "En cola" : "Analizada"}</span><b>${esc(r.title || "Salida")}</b><span class="muted small">${m.km != null ? dec(m.km, 1) : "–"} km · ${esc(m.moving || "")}</span></button>`; }
     const p = o.x, s = p.entreno ? { date: sel, tipo: p.tipo, entreno: p.entreno, icu_event: p.icu_event, week: iso(monday(sd)) } : null;
@@ -1962,7 +1973,7 @@ function planView() {
     <div class="calhead"><button class="iconbtn" data-calm="-1" aria-label="Mes anterior">${ICON.chev}</button><h2>${cap(MONL[base.getMonth()])} ${base.getFullYear()}</h2><button class="iconbtn flip" data-calm="1" aria-label="Mes siguiente">${ICON.chev}</button></div>
     <div class="calrow calw">${DL.map(l => `<span>${l}</span>`).join("")}<span>Carga</span></div>
     ${rows}
-    <div class="calleg"><span><i class="d-ride"></i>Hecha</span><span><i class="d-plan"></i>Prevista</span><span><i class="d-str"></i>Fuerza</span><span><i class="d-miss"></i>No hecha</span></div>
+    <div class="calleg"><span><i class="d-ride"></i>Hecha</span><span><i class="d-plan"></i>Prevista</span><span><i class="d-str"></i>Fuerza</span>${(S.other || []).length ? `<span><i class="d-oth"></i>Otro deporte</span>` : ""}<span><i class="d-miss"></i>No hecha</span></div>
   </section>
   <section class="card calday"><h3 class="dbig">${cap(WDL[sd.getDay()])} ${sd.getDate()}</h3>${detail}</section>`;
 }
