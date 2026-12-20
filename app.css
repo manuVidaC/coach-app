@@ -594,7 +594,7 @@ a.btn{text-decoration:none;color:var(--fg)}
 .calc.out{opacity:.35}.calc.today{border-color:var(--sun)}.calc.sel{border-color:var(--pine);background:var(--pine-soft)}
 .calc .dots{display:flex;gap:3px;height:6px}
 .calc .dots i,.calleg i{display:block;width:6px;height:6px;border-radius:50%}
-.d-ride{background:var(--pine)}.d-plan{border:1.5px solid var(--pine);box-sizing:border-box}.d-str{background:#8fb0ff;border-radius:2px!important}.d-miss{background:var(--faint)}
+.d-ride{background:var(--pine)}.d-plan{border:1.5px solid var(--pine);box-sizing:border-box}.d-str{background:var(--strc);border-radius:2px!important}.d-miss{background:var(--faint)}
 .calc .wo-ic{position:absolute;top:3px;right:3px;width:8px;height:8px;fill:var(--sun)}
 .calload{font-size:12px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
 .calleg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--muted);margin-top:4px}
@@ -725,3 +725,14 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .amenu .i-str{background:var(--strc-soft);color:var(--strc)}.amenu .i-oth{background:var(--othc-soft);color:var(--othc)}
 .seg{display:flex;gap:8px}.seg .chip{flex:1;text-align:center}
 .iconbtn.fz svg{width:22px;height:22px}
+
+/* Icono por tipo de actividad (v1.19.1) */
+.tyi{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none}
+.tyi svg{width:19px;height:19px}
+.ty-bike{background:var(--pine-soft);color:var(--pine)}
+.ty-run,.ty-hike{background:var(--othc-soft);color:var(--othc)}
+.ty-gym{background:var(--strc-soft);color:var(--strc)}
+.ride.ty{grid-template-columns:44px 32px minmax(0,1fr) auto;gap:10px}
+.calit.ty{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:12px;row-gap:3px;align-items:start}
+.calit.ty>.tyi{grid-row:1/span 6}
+.calit.ty>*:not(.tyi){grid-column:2;justify-self:start}

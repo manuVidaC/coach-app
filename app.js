@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.19.0";
+const VERSION = "1.19.1";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -42,8 +42,8 @@ const ICON = {
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.3 15.4A8 8 0 1 1 18 6.7"/><path d="M19.6 3.4v4.9h-4.9"/></svg>',
   chev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-  run: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2v5M6 11l3-3h4l2 4 3 1"/></svg>',
-  hike: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20l6-9 4 5 3-4 5 8z"/></svg>',
+  run: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="14.5" cy="4.2" r="1.9"/><path d="M7.5 21.5l2.8-5.2 3 2.2-.6 3"/><path d="M10.3 16.3l1.4-5.1"/><path d="M5.5 11l3.2-2.6 3.6.3 2.2 3.4 3.5.9"/></svg>',
+  hike: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="4" r="1.9"/><path d="M9.6 8.3l-1.6 6.2 3 2.5.8 4.5"/><path d="M8 14.5L6.2 21"/><path d="M9.6 8.3l3.3 3 2.4.6"/><path d="M17.5 9.5L19 21.5"/><path d="M9 8.6L6.5 7.4 5 11.5l2.5.9"/></svg>',
   dumbbell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12"/></svg>',
   lock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   alert: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5M12 17.2v.1"/></svg>',
@@ -399,6 +399,9 @@ const isHard = r => { const m = r.metrics || {}; return (m.if || 0) >= 0.82 || (
 const isQuality = r => { const m = r.metrics || {}; return (m.if || 0) >= target().quality_if && hrs(m.moving) >= 0.75; };
 // Carrera y senderismo (v1.18): llegan de intervals solo como resumen; suman carga, no son salidas.
 const OTH = { run: "Carrera", hike: "Senderismo" };
+// Icono por tipo de actividad (v1.19.1): mismo icono y color en Salidas y en el calendario.
+const BIKE_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="16.5" r="3.6"/><circle cx="19" cy="16.5" r="3.6"/><path d="M5 16.5L8.6 9h7.6L19 16.5"/><path d="M8.6 9l3.6 7.5 4-7.5"/><path d="M7 6h3.4M16.2 9l-1-3.2h2.6"/></svg>';
+const tyIc = k => `<span class="tyi ty-${k}" role="img" aria-label="${{ bike: "Bici", run: "Carrera", hike: "Senderismo", gym: "Fuerza" }[k]}">${k === "bike" ? BIKE_IC : k === "gym" ? ICON.dumbbell : ICON[k]}</span>`;
 const othIn = (a, b) => (S.other || []).filter(x => { const d = pd(x.date); return d >= a && d < b; });
 const othLoad = k => { const a = pd(k), b = new Date(a); b.setDate(b.getDate() + 7); return othIn(a, b).reduce((s, x) => s + (Number(x.load) || 0), 0); };
 const othMeta = x => [x.moving_s ? (x.moving_s < 3600 ? Math.round(x.moving_s / 60) + " min" : fmtH(x.moving_s / 3600)) : null, x.distance_m ? dec(x.distance_m / 1000, 1) + " km" : null, x.elev_m ? Math.round(x.elev_m) + " m" : null, x.manual ? "a mano" : null].filter(Boolean).join(" · ");
@@ -788,10 +791,10 @@ function ridesView() {
   const row = it => {
     const d = pd(it.d), dt = `<div class="date"><b>${d.getDate()}</b><span>${MON[d.getMonth()]} · ${DAYS[d.getDay()]}</span></div>`;
     if (it.k === "b") { const x = it.x; return `<button class="ride blocked" data-blocked="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">${ICON.lock}${x.time ? "Salida de las " + esc(hm(x.time)) : "Salida"}</p><p class="m">No me llega · toca para desbloquear</p></div><span class="pill blk">${ICON.alert}Bloqueada</span></button>`; }
-    if (it.k === "o") { const x = it.x, tag = x.from_app ? "button" : "div"; return `<${tag} class="ride${x.from_app ? "" : " othr"}"${x.from_app ? ` data-other="${esc(x.id)}"` : ""}>${dt}<div style="min-width:0"><p class="t">${esc(x.title || OTH[x.kind])}</p><p class="m">${esc(othMeta(x))}</p></div><span class="pill oth">${OTH[x.kind]}</span></${tag}>`; }
-    if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride" data-strength="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · esfuerzo ${x.rpe}${z ? " · " + esc(z) : ""}</p></div><span class="pill str">Fuerza</span></button>`; }
+    if (it.k === "o") { const x = it.x, tag = x.from_app ? "button" : "div"; return `<${tag} class="ride ty${x.from_app ? "" : " othr"}"${x.from_app ? ` data-other="${esc(x.id)}"` : ""}>${dt}${tyIc(x.kind)}<div style="min-width:0"><p class="t">${esc(x.title || OTH[x.kind])}</p><p class="m">${esc(othMeta(x))}</p></div><span></span></${tag}>`; }
+    if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride ty" data-strength="${esc(x.id)}">${dt}${tyIc("gym")}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · esfuerzo ${x.rpe}${z ? " · " + esc(z) : ""}</p></div><span></span></button>`; }
     const r = it.x, m = r.metrics || {}, st = PILL[r.status] || PILL.pendiente;
-    return `<button class="ride" data-ride="${esc(r.id)}">${dt}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="rtail">${S.chatted?.has(r.id) ? CHATB : ""}<span class="pill ${st[0]}">${st[1]}</span></span></button>`;
+    return `<button class="ride ty" data-ride="${esc(r.id)}">${dt}${tyIc("bike")}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="rtail">${S.chatted?.has(r.id) ? CHATB : ""}<span class="pill ${st[0]}">${st[1]}</span></span></button>`;
   };
   return `<header class="row between" style="align-items:flex-end"><div><p class="eyebrow">${pend ? pend + " pendiente" + (pend > 1 ? "s" : "") + " de feedback" : "Todo analizado"}</p><h1>Salidas</h1></div></header>
   ${S.paused ? `<p class="pausebar">${CLOCK}<span>Coach en pausa. Analizará tus salidas al volver.</span></p>` : ""}${blockedCard()}${items.length ? `<div class="list">${items.map(row).join("")}</div>` : `<div class="empty">Aún no hay salidas. Sincroniza una desde el Karoo y tira hacia abajo para buscarla.</div>`}`;
@@ -2037,9 +2040,9 @@ function planView() {
   }
   const items = calItems(sel), sd = pd(sel);
   const detail = items.length ? items.map(o => {
-    if (o.k === "oth") return o.x.from_app ? `<button class="calit" data-other="${esc(o.x.id)}"><span class="tagc t-oth">${OTH[o.x.kind]}</span><b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></button>` : `<div class="calit plain"><span class="tagc t-oth">${OTH[o.x.kind]}</span><b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></div>`;
-    if (o.k === "str") return `<button class="calit" data-strength="${o.x.id}"><span class="tagc t-str">Fuerza</span><b>${esc(o.x.kind)}</b><span class="muted small">${o.x.minutes} min</span></button>`;
-    if (o.k === "ride") { const r = o.x, m = r.metrics || {}; return `<button class="calit" data-ride="${r.id}"><span class="tagc ${r.status === "analizada" || r.status === "historial" ? "t-ok" : "t-pend"}">${r.status === "pendiente" ? "Pendiente" : r.status === "en_cola" ? "En cola" : "Analizada"}</span><b>${esc(r.title || "Salida")}</b><span class="muted small">${m.km != null ? dec(m.km, 1) : "–"} km · ${esc(m.moving || "")}</span></button>`; }
+    if (o.k === "oth") return o.x.from_app ? `<button class="calit ty" data-other="${esc(o.x.id)}">${tyIc(o.x.kind)}<b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></button>` : `<div class="calit plain ty">${tyIc(o.x.kind)}<b>${esc(o.x.title || OTH[o.x.kind])}</b><span class="muted small">${esc(othMeta(o.x))}</span></div>`;
+    if (o.k === "str") return `<button class="calit ty" data-strength="${o.x.id}">${tyIc("gym")}<b>Fuerza · ${esc(o.x.kind)}</b><span class="muted small">${o.x.minutes} min</span></button>`;
+    if (o.k === "ride") { const r = o.x, m = r.metrics || {}; return `<button class="calit ty" data-ride="${r.id}">${tyIc("bike")}<span class="tagc ${r.status === "analizada" || r.status === "historial" ? "t-ok" : "t-pend"}">${r.status === "pendiente" ? "Pendiente" : r.status === "en_cola" ? "En cola" : "Analizada"}</span><b>${esc(r.title || "Salida")}</b><span class="muted small">${m.km != null ? dec(m.km, 1) : "–"} km · ${esc(m.moving || "")}</span></button>`; }
     const p = o.x, s = p.entreno ? { date: sel, tipo: p.tipo, entreno: p.entreno, icu_event: p.icu_event, week: iso(monday(sd)) } : null;
     return `<div class="calit plain"><span class="tagc ${o.k === "plan" ? "t-plan" : o.k === "miss" ? "t-miss" : "t-ok"}">${o.k === "plan" ? "Prevista" : o.k === "miss" ? "No hecha" : "Entreno"}</span><b>${esc(p.tipo)}</b>${p.duracion ? `<span class="muted small">${esc(p.duracion)}</span>` : ""}${s ? woChart(s.entreno) + `<div style="margin-top:8px">${woActions(s)}</div>` : ""}</div>`;
   }).join("") : `<p class="muted small" style="margin:0">Sin actividad.</p>`;
