@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.19.1";
+const VERSION = "1.19.2";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -792,7 +792,7 @@ function ridesView() {
     const d = pd(it.d), dt = `<div class="date"><b>${d.getDate()}</b><span>${MON[d.getMonth()]} · ${DAYS[d.getDay()]}</span></div>`;
     if (it.k === "b") { const x = it.x; return `<button class="ride blocked" data-blocked="${esc(x.id)}">${dt}<div style="min-width:0"><p class="t">${ICON.lock}${x.time ? "Salida de las " + esc(hm(x.time)) : "Salida"}</p><p class="m">No me llega · toca para desbloquear</p></div><span class="pill blk">${ICON.alert}Bloqueada</span></button>`; }
     if (it.k === "o") { const x = it.x, tag = x.from_app ? "button" : "div"; return `<${tag} class="ride ty${x.from_app ? "" : " othr"}"${x.from_app ? ` data-other="${esc(x.id)}"` : ""}>${dt}${tyIc(x.kind)}<div style="min-width:0"><p class="t">${esc(x.title || OTH[x.kind])}</p><p class="m">${esc(othMeta(x))}</p></div><span></span></${tag}>`; }
-    if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride ty" data-strength="${esc(x.id)}">${dt}${tyIc("gym")}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · esfuerzo ${x.rpe}${z ? " · " + esc(z) : ""}</p></div><span></span></button>`; }
+    if (it.k === "f") { const x = it.x, z = topZones(x.zones); return `<button class="ride ty" data-strength="${esc(x.id)}">${dt}${tyIc("gym")}<div style="min-width:0"><p class="t">Fuerza · ${esc(x.kind)}</p><p class="m">${x.minutes} min · ${x.rpe ? "esfuerzo " + x.rpe : "del reloj"}${z ? " · " + esc(z) : ""}</p></div><span></span></button>`; }
     const r = it.x, m = r.metrics || {}, st = PILL[r.status] || PILL.pendiente;
     return `<button class="ride ty" data-ride="${esc(r.id)}">${dt}${tyIc("bike")}<div style="min-width:0"><p class="t">${esc(r.title || "Salida")}</p><p class="m">${m.km ?? "–"} km · ${m.elev_m ?? "–"} m · ${esc(m.moving || "")}</p></div><span class="rtail">${S.chatted?.has(r.id) ? CHATB : ""}<span class="pill ${st[0]}">${st[1]}</span></span></button>`;
   };
@@ -1442,10 +1442,10 @@ function bodySvg(view, zones, label) {
 let FS = null;
 function strengthForm(x) {
   const t = iso(today()), y = (() => { const d = today(); d.setDate(d.getDate() - 1); return iso(d); })();
-  FS = x ? { id: x.id, date: x.date, kind: x.kind, minutes: x.minutes, rpe: x.rpe, zones: { ...(x.zones || {}) }, note: x.note || "" }
+  FS = x ? { id: x.id, date: x.date, kind: x.kind, minutes: x.minutes, rpe: x.rpe || 6, zones: { ...(x.zones || {}) }, note: x.note || "" }
          : { date: t, kind: "Sístole", minutes: 60, rpe: 6, zones: {}, note: "" };
   const chip = (grp, v, on, lab) => `<button type="button" class="chip ${on ? "on" : ""}" data-${grp}="${esc(v)}">${esc(lab ?? v)}</button>`;
-  return `<header><p class="eyebrow">Fuerza</p><h1>${x ? "Editar sesión" : "¿Qué has trabajado?"}</h1></header>
+  return `<header><p class="eyebrow">${x?.source === "device" && !x.edited ? "Fuerza · del reloj" : "Fuerza"}</p><h1>${x ? "Editar sesión" : "¿Qué has trabajado?"}</h1></header>
   <section class="card"><h3>Toca las zonas</h3><p class="muted small">Cada toque sube un nivel: ligero, medio, a tope y vuelta a cero.</p>
     <div class="bodies" id="bodies">${bodies()}</div>
     <div class="legend lv"><span><i class="l1"></i>Ligero</span><span><i class="l2"></i>Medio</span><span><i class="l3"></i>A tope</span></div>
@@ -1548,18 +1548,18 @@ function wireStrength(x) {
     if (!(FS.minutes >= 5 && FS.minutes <= 300)) { err.textContent = "La duración tiene que estar entre 5 y 300 minutos."; $("#f-min").focus(); return; }
     if (!FS.date || FS.date > iso(today())) { err.textContent = "Elige un día de hoy hacia atrás."; return; }
     const btn = $("#f-save"); btn.disabled = true; btn.textContent = "Guardando…";
-    const res = await callFn("strength", FS);
+    const res = await callFn("other_strength", FS);
     btn.disabled = false; btn.textContent = x ? "Guardar cambios" : "Guardar sesión";
     if (!res.ok) { err.textContent = res.error === "red" ? "Sin conexión. Inténtalo en un momento." : "No se pudo guardar. Revisa los datos e inténtalo otra vez."; return; }
     try { await loadAll(); } catch {}
-    toast(res.intervals ? "Guardada y enviada a intervals.icu" : "Sesión guardada");
+    toast(res.merged && !x ? "Unida a la sesión de tu reloj" : res.intervals ? "Guardada y enviada a intervals.icu" : "Sesión guardada");
     $("#scontent").dataset.id = ""; sheetBack(); render();
   };
   const del = $("#f-del");
   if (del) del.onclick = async () => {
     if (!del.dataset.confirm) { del.dataset.confirm = "1"; del.textContent = "Toca otra vez para eliminarla"; setTimeout(() => { if (del.isConnected) { delete del.dataset.confirm; del.textContent = "Eliminar sesión"; } }, 4000); return; }
     del.disabled = true;
-    const res = await callFn("strength_delete", { id: x.id });
+    const res = await callFn("other_strength_delete", { id: x.id });
     if (!res.ok) { del.disabled = false; err.textContent = "No se pudo eliminar. Inténtalo otra vez."; return; }
     S.strength = (S.strength || []).filter(y => y.id !== x.id); saveCache();
     toast("Sesión eliminada"); $("#scontent").dataset.id = ""; sheetBack(); render();
