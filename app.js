@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.19.2";
+const VERSION = "1.20.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -384,7 +384,7 @@ function subscribe() {
 async function callFn(action, body) {
   const { data } = await sb.auth.getSession();
   const tok = data.session?.access_token;
-  const base = ["community", "share", "admin", "seen", "view"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : action.startsWith("other_") ? SUPA_URL + "/functions/v1/other" : FN;
+  const base = ["community", "share", "admin", "seen", "view"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("club_") ? SUPA_URL + "/functions/v1/club" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : action.startsWith("other_") ? SUPA_URL + "/functions/v1/other" : FN;
   const r = await fetch(`${base}?a=${action}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, apikey: SUPA_KEY }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: "red" }));
   return j;
@@ -1145,6 +1145,7 @@ function climbCard(c) {
     <ol class="rank">${c.riders.map((r, i) => `<li class="${r.me ? "me" : ""}"><span class="pos">${i + 1}</span>${i === 0 ? `<span class="first" title="Mejor tiempo">${ICON.trophy}</span>` : ""}${avatarHTML(r.name, r.avatar, 30)}<span class="nm"><span class="who">${esc(r.me ? "Tú" : r.name.split(" ")[0])}</span><span class="muted small">última ${esc(r.last)} · ${esc(dshort(r.last_date))}${r.passes ? ` · ${r.passes} ${r.passes === 1 ? "vez" : "veces"}` : ""}</span></span><b class="tm">${esc(r.best)}</b></li>`).join("")}</ol></section>`;
 }
 function groupView() {
+  if (clubOn()) return clubView();
   const c = S.community;
   if (!c) return `<header><p class="eyebrow">Tikismikis</p><h1>Grupeta</h1></header><div class="empty">Cargando la grupeta…</div>`;
   // Todos en un solo listado (tú incluido), por la salida más reciente.
@@ -1158,6 +1159,309 @@ function groupView() {
   <h2 class="sect">${all.length} ciclista${all.length === 1 ? "" : "s"}</h2>
   <section class="card list">${all.map(memberRow).join("")}</section>
   ${!c.decided ? `<p class="muted small" style="margin:-4px 4px 0">Se ve tu semana, tus salidas y tus subidas. <button class="link inline" data-open="compartir">Elegir qué mostrar</button></p>` : ""}`;
+}
+
+/* ---------- Club (v1.20, detrás de profiles.flags.club) ---------- */
+// La pestaña Grupeta pasa a ser «Club»: la salida del club preparada para cada socio (convocatoria + su carga),
+// los miembros con su escudo y, para administradores, la biblioteca de rutas y los socios. Servidor: función «club».
+const clubOn = () => !!S.profile?.flags?.club;
+const SHIELD = (s = 18, c = "currentColor") => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>`;
+ICON.club = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>';
+const PIN = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const BIKE_MTB = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5L15 9M8 6h3"/></svg>';
+const BIKE_ROAD = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5L15 9"/><path d="M14 5.5h2.5a1.6 1.6 0 0 1 0 3.2"/></svg>';
+const CL = { busy: false, tips: {}, routes: null, members: null, myRides: null, later: store.get("club-later", []) };
+const thou = n => String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const discTxt = d => d === "mtb" ? "MTB" : d === "road" ? "carretera" : "";
+// Las zonas de paso tal cual las escribe el club; el tramo clave entre asteriscos va en negrita.
+const rutaHTML = t => esc(t || "").replace(/\*([^*]+)\*/g, "<b>$1</b>");
+const clubDay = (k, h) => { const d = pd(k); return `${cap(WDL[d.getDay()])} ${d.getDate()}${h ? " · " + esc(h) : ""}`; };
+function decodePoly(p) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while (i < (p || "").length) {
+    for (const k of [0, 1]) { let b, sh = 0, r = 0; do { b = p.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); const d = r & 1 ? ~(r >> 1) : r >> 1; if (k) lng += d; else lat += d; }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
+async function loadClub(force = false) {
+  if (!clubOn() || CL.busy || (!force && S.club && Date.now() - (S.clubAt || 0) < 60e3)) return;
+  CL.busy = true;
+  const res = await callFn("club_state");
+  CL.busy = false;
+  if (res.ok) {
+    S.club = res; S.clubAt = Date.now();
+    if (tab === "grupeta" && $("#content") && !location.hash) { $("#content").innerHTML = groupView(); wireGroup(); }
+    if (/^#(cs-|coach)/.test(location.hash)) renderSheet();
+    clubTips();
+  }
+}
+// El consejo del coach se pide solo para las salidas desplegadas y una vez por sesión.
+function clubTips() {
+  (S.club?.rides || []).filter(r => r.expanded && !r.tip && !CL.tips[r.id]).slice(0, 2).forEach(async r => {
+    CL.tips[r.id] = "…";
+    const res = await callFn("club_tip", { ride_id: r.id });
+    CL.tips[r.id] = res.ok ? res.tip : "x";
+    if (res.ok) r.tip = res.tip;
+    const el = document.querySelector(`[data-ctip="${r.id}"]`); if (el) el.outerHTML = tipHTML(r);
+  });
+}
+function tipHTML(r) {
+  let t = null; try { t = r.tip ? JSON.parse(r.tip) : null; } catch {}
+  const wait = !t && CL.tips[r.id] === "…";
+  if (!t && !wait) return `<span data-ctip="${esc(r.id)}" hidden></span>`;
+  return `<div class="ctip" data-ctip="${esc(r.id)}"><span class="av2 sm" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M15 3h6v4.5h-3.5l-2 2v-2H15z"/></svg></span><span><span class="ctip-h">Coach · para ti${t ? `<i class="sem ${esc(t.s)}" aria-label="${{ verde: "Te viene bien", ambar: "Con cuidado", rojo: "Mejor no" }[t.s] || ""}"></i>` : ""}</span><span class="ctip-t">${t ? esc(t.t) : "Mirando cómo te viene…"}</span></span></div>`;
+}
+// Orden: la oficial más cercana desplegada; si no hay oficial, la primera. El resto, compactas.
+function clubSorted() {
+  const rs = [...(S.club?.rides || [])];
+  const first = rs.find(r => r.official) || rs[0];
+  rs.forEach(r => (r.expanded = r === first));
+  return rs;
+}
+function clubRideCard(r, full) {
+  const disc = discTxt(r.disc);
+  const head = r.official
+    ? `<div class="cr-h">${SHIELD(20)}<b>Ruta oficial${disc ? " " + disc : ""}</b><span>Tikismikis</span></div>`
+    : `<div class="cr-h plain"><b>Salida${disc ? " " + disc : ""}</b><span>${r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""}</span></div>`;
+  const lines = [r.ruta ? `Ruta: ${rutaHTML(r.ruta)}` : "", ...(r.lineas || []).map(esc)].filter(Boolean);
+  const meta = [r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.tiempo ? esc(r.tiempo) : ""].filter(Boolean).join(" · ");
+  return `<section class="card cride${r.official ? " off" : ""}">${head}<div class="cr-b">
+    <div class="cr-when"><span class="cr-d">${r.disc === "mtb" ? BIKE_MTB : BIKE_ROAD}<span class="num">${clubDay(r.date, r.hora)}</span></span>${r.lugar ? `<span class="cr-l">${PIN}<span>${esc(r.lugar)}</span></span>` : ""}</div>
+    ${lines.length ? `<ul class="cr-ul">${lines.map(l => `<li>${l}</li>`).join("")}</ul>` : ""}
+    ${meta ? `<p class="muted small">${meta}</p>` : ""}
+    ${r.route?.track ? `<button class="link inline cr-map" data-cmap="${esc(r.id)}" aria-expanded="false">Ver ruta en el mapa</button><div class="cmap" hidden></div>` : ""}
+    ${tipHTML(r)}
+    <div class="cr-btns"><button class="btn ${r.voy ? "" : "primary"}" data-cvoy="${esc(r.id)}" aria-pressed="${r.voy}">${r.voy ? TCK + "Voy" : "Voy"}</button><button class="btn" data-ctalk="${esc(r.id)}">Hablar con el coach</button></div>
+    ${full ? clubRideAdmin(r) : ""}
+  </div></section>`;
+}
+function clubRideAdmin(r) {
+  const a = S.club?.me?.admin, b = [];
+  if (a) b.push(`<button class="btn" data-coff="${esc(r.id)}" data-v="${r.official ? 0 : 1}">${r.official ? "Quitar «oficial»" : "Marcar como oficial"}</button>`);
+  if (a || r.mine) b.push(`<button class="btn" data-chide="${esc(r.id)}">Quitar del club</button>`);
+  return b.length ? `<div class="cr-adm">${b.join("")}</div>` : "";
+}
+function clubCompact(r) {
+  const meta = [discTxt(r.disc) === "MTB" ? "MTB" : discTxt(r.disc) ? "Carretera" : "", r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.official ? "oficial" : r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""].filter(Boolean).join(" · ");
+  return `<button class="mrow ccomp" data-open="cs-${esc(r.id)}"><span class="ico">${r.official ? SHIELD(20, "var(--pine)") : r.disc === "mtb" ? BIKE_MTB : BIKE_ROAD}</span><span class="mtxt"><span class="t">${clubDay(r.date, r.hora)}${r.voy ? ` <span class="youtag">Vas</span>` : ""}</span><span class="m">${r.lugar ? esc(r.lugar) + " · " : ""}${rutaHTML(r.ruta || "")}</span><span class="m">${meta}</span></span><span class="chev">›</span></button>`;
+}
+function memberBadge(id) {
+  const m = S.club?.members?.[id];
+  return m?.role === "socio" ? "socio" : m?.role === "amigo" ? "amigo" : "";
+}
+function clubMemberRow(m) {
+  const cm = S.club?.members?.[m.id], role = cm?.role;
+  const sub = role === "socio" ? `${cm.since_year ? "Socio desde " + cm.since_year : "Socio"} · ${lastRide(m)}` : role === "amigo" ? `Amigo del club · ${lastRide(m)}` : lastRide(m);
+  return `<button class="mrow${m.me ? " me" : ""}" data-member="${esc(m.id)}"><span class="cav ${role || ""}">${avatarHTML(m.name, m.avatar, 44)}${role === "socio" ? `<span class="cbadge">${SHIELD(14, "var(--pine)")}</span>` : ""}</span><div class="mtxt"><p class="t">${esc(m.name)}${m.me ? ` <span class="youtag">Tú</span>` : ""}${m.me && S.club?.me?.admin ? ` <span class="ctag">Admin</span>` : ""}</p><p class="m">${sub}</p></div><span class="chev">›</span></button>`;
+}
+function clubView() {
+  const c = S.community, k = S.club;
+  if (!k) { loadClub(); }
+  const rs = clubSorted(), main = rs.filter(r => r.expanded), rest = rs.filter(r => !r.expanded);
+  const rides = !k ? `<div class="empty">Cargando las salidas del club…</div>`
+    : rs.length ? main.map(r => clubRideCard(r)).join("") + (rest.length ? `<h2 class="sect">Más salidas</h2><section class="card list">${rest.map(clubCompact).join("")}</section>` : "")
+    : `<section class="card cempty">${SHIELD(26, "var(--pine)")}<p><b>Aún no hay salidas del club.</b></p><p class="muted small">Cuando alguien pegue una convocatoria en «Cuéntale al coach» y diga que es del club, aparecerá aquí, preparada para cada uno.</p><button class="btn primary" data-open="coach">Pegar una convocatoria</button></section>`;
+  let best = null;
+  (c?.subidas || []).forEach(x => { const i = x.riders.findIndex(r => r.me); if (i >= 0 && (!best || i < best.pos - 1)) best = { pos: i + 1, name: x.name }; });
+  const climbs = c?.subidas?.length ? `<button class="card clubc" data-open="subidas"><span class="ico">${ICON.trophy}</span><span class="mtxt"><span class="t">Subidas del club</span><span class="m">${best ? `Eres <b>${best.pos}.º</b> en ${esc(best.name)}` : `${c.subidas.length} subida${c.subidas.length === 1 ? "" : "s"} con tiempos del club`}</span></span><span class="chev">›</span></button>` : "";
+  const all = c ? [...c.members].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || String(b.salidas?.[0]?.date || "").localeCompare(String(a.salidas?.[0]?.date || ""))) : [];
+  const toConfirm = c ? c.members.filter(m => !k?.members?.[m.id]?.role).length : 0;
+  const admin = k?.me?.admin ? `<h2 class="sect">Gestión del club <span class="ctag">Solo admin</span></h2><section class="card list">
+    <button class="mrow" data-open="club-rutas"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6c4 0 4 6 8 6s4-6 8-6M4 18c4 0 4-6 8-6"/><circle cx="20" cy="18" r="2"/></svg></span><span class="mtxt"><span class="t">Rutas del club</span><span class="m">${k.routes_n.mtb} MTB · ${k.routes_n.road} carretera</span></span><span class="chev">›</span></button>
+    <button class="mrow" data-open="club-socios"><span class="ico">${SHIELD(20, "var(--pine)")}</span><span class="mtxt"><span class="t">Socios</span><span class="m">${toConfirm ? `${toConfirm} por confirmar` : "Todos confirmados"}</span></span><span class="chev">›</span></button></section>` : "";
+  return `<header><p class="eyebrow">Club</p><h1>Tikismikis</h1></header>
+  ${rides}
+  <h2 class="sect">Miembros</h2>
+  ${c ? `<section class="card list">${all.map(clubMemberRow).join("")}</section>` : `<div class="empty">Cargando…</div>`}
+  ${climbs}
+  ${admin}`;
+}
+async function clubMap(btn) {
+  const box = btn.nextElementSibling, open = box.hidden;
+  box.hidden = !open; btn.setAttribute("aria-expanded", String(open)); btn.textContent = open ? "Ocultar mapa" : "Ver ruta en el mapa";
+  if (!open || box.dataset.done) return;
+  const r = (S.club?.rides || []).find(x => x.id === btn.dataset.cmap) || (CL.routes || []).find(x => x.id === btn.dataset.cmap);
+  await drawTrack(box, r?.route?.track || r?.track);
+  box.dataset.done = 1;
+}
+async function drawTrack(box, poly) {
+  const pts = decodePoly(poly || ""); if (pts.length < 2) { box.innerHTML = `<p class="muted small">Esta ruta aún no tiene track.</p>`; return; }
+  box.innerHTML = `<div class="segm"></div>`;
+  try {
+    const L = await loadLeaflet(), { map, dark } = baseMap(L, box.querySelector(".segm"));
+    const line = L.polyline(pts, { color: dark ? "#ff7a3d" : "#e85d1f", weight: 4, opacity: .95, lineJoin: "round" }).addTo(map);
+    map.fitBounds(line.getBounds(), { padding: [16, 16] });
+  } catch { box.innerHTML = `<p class="muted small">No he podido cargar el mapa.</p>`; }
+}
+async function clubVoy(btn) {
+  const r = (S.club?.rides || []).find(x => x.id === btn.dataset.cvoy); if (!r) return;
+  btn.disabled = true;
+  const res = await callFn("club_voy", { ride_id: r.id, status: r.voy ? "" : "voy" });
+  btn.disabled = false;
+  if (!res.ok) { toast("No se pudo guardar. Inténtalo otra vez."); return; }
+  r.voy = res.voy;
+  toast(r.voy ? `Apuntada en tu plan: ${clubDay(r.date)}` : "Quitada de tu plan");
+  try { await loadAll(); } catch {}
+  if (location.hash) renderSheet(); else render();
+}
+function clubTalk(id) {
+  const r = (S.club?.rides || []).find(x => x.id === id); if (!r) return;
+  const t = `Sobre la salida del club del ${clubDay(r.date, r.hora).toLowerCase()}${r.ruta ? " (" + r.ruta.replace(/\*/g, "") + ")" : ""}: `;
+  store.set("coach-talk-draft", t);
+  const box = $("#talk-text"); if (box) box.value = t;
+  openSheet("coach");
+}
+document.addEventListener("click", async e => {
+  const t = e.target.closest?.("[data-cvoy],[data-ctalk],[data-cmap],[data-coff],[data-chide],[data-cshare],[data-cvoy2],[data-clater]"); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t.dataset.cvoy) return clubVoy(t);
+  if (t.dataset.ctalk) return clubTalk(t.dataset.ctalk);
+  if (t.dataset.cmap) return clubMap(t);
+  if (t.dataset.coff) { t.disabled = true; const res = await callFn("club_ride", { ride_id: t.dataset.coff, official: t.dataset.v === "1" }); if (res.ok) { await loadClub(true); toast("Hecho"); } else { t.disabled = false; toast("No se pudo cambiar."); } return; }
+  if (t.dataset.chide) { if (!confirm("¿Quitar esta salida del club? Dejará de verse en la pestaña Club.")) return; const res = await callFn("club_ride", { ride_id: t.dataset.chide, hide: true }); if (res.ok) { sheetBack(); await loadClub(true); render(); toast("Quitada del club"); } else toast("No se pudo quitar."); return; }
+  // Tarjeta del chat: «¿Es una salida abierta del club?»
+  if (t.dataset.cshare) {
+    t.closest(".cclub").querySelectorAll("button").forEach(b => (b.disabled = true));
+    const res = await callFn(t.dataset.v === "1" ? "club_share" : "club_private", { chat_id: TALK.id, at: t.dataset.cshare });
+    if (res.messages) TALK.messages = res.messages;
+    if (!res.ok) toast("No se pudo guardar. Inténtalo otra vez.");
+    else if (t.dataset.v === "1") await loadClub(true);
+    paintTalk(); return;
+  }
+  if (t.dataset.cvoy2) {
+    t.disabled = true;
+    const res = await callFn("club_voy", { ride_id: t.dataset.cvoy2, status: "voy" });
+    if (!res.ok) { t.disabled = false; toast("No se pudo guardar."); return; }
+    try { await loadAll(); } catch {}
+    await loadClub(true); toast("Apuntada en tu plan"); paintTalk(); return;
+  }
+  if (t.dataset.clater) { CL.later = [...CL.later, t.dataset.clater].slice(-30); store.set("club-later", CL.later); paintTalk(); }
+}, true);
+// En «Cuéntale al coach»: la convocatoria reconocida pregunta una vez si es del club; si se comparte, «¿Vas?».
+function talkClub(m) {
+  const c = m.club; if (!c || !clubOn()) return "";
+  if (c.estado === "pendiente") return `<section class="tprop cclub"><p class="eyebrow">${SHIELD(14, "var(--pine)")} ¿Es una salida abierta del club?</p><p class="tnote">Si lo es, la verán los socios con la app.</p><div class="tbtns"><button class="btn primary" data-cshare="${esc(m.at)}" data-v="1">Sí, del club</button><button class="btn" data-cshare="${esc(m.at)}" data-v="0">No, es privada</button></div></section>`;
+  if (c.estado === "privada") return `<p class="tst cclub-p">Solo para ti · no se comparte</p>`;
+  const r = (S.club?.rides || []).find(x => x.id === c.ride_id);
+  const voy = r?.voy, later = CL.later.includes(c.ride_id);
+  return `<section class="tprop cclub off"><p class="tst aplicada">${TCK}${c.estado === "ya" ? "Ya estaba en Club" : "Compartida en Club"}</p>${voy ? `<p class="tst aplicada">${TCK}Vas · en tu plan</p>` : later || !c.ride_id ? "" : `<p class="tnote">¿Vas? Si dices que sí, la apunto en tu plan ese día.</p><div class="tbtns"><button class="btn primary" data-cvoy2="${esc(c.ride_id)}">Voy</button><button class="btn" data-clater="${esc(c.ride_id)}">Aún no lo sé</button></div>`}</section>`;
+}
+
+/* ---------- Gestión del club: rutas y socios (solo administradores) ---------- */
+async function loadRoutes(force) {
+  if (CL.routes && !force) return CL.routes;
+  const res = await callFn("club_routes"); if (res.ok) CL.routes = res.routes; return CL.routes;
+}
+function routesView(disc) {
+  const rs = (CL.routes || []).filter(r => r.disc === disc);
+  return `<div class="ctabs" role="tablist"><button role="tab" class="${disc === "mtb" ? "on" : ""}" data-rtab="mtb" aria-selected="${disc === "mtb"}">${BIKE_MTB}MTB</button><button role="tab" class="${disc === "road" ? "on" : ""}" data-rtab="road" aria-selected="${disc === "road"}">${BIKE_ROAD}Road</button></div>
+  <p class="muted small" style="margin:2px 4px 10px">Las rutas oficiales que el club repite. El coach las reconoce en las convocatorias por sus zonas de paso.</p>
+  ${rs.length ? `<section class="card list">${rs.map(r => `<button class="mrow" data-open="club-ruta-${esc(r.id)}"><span class="mtxt"><span class="t cr-name">${rutaHTML(r.ruta)}</span><span class="m">${[r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.tiempo || "", r.track ? "con track" : "sin track"].filter(Boolean).join(" · ")}</span></span><span class="chev">›</span></button>`).join("")}</section>` : `<div class="empty">No hay rutas de ${disc === "mtb" ? "MTB" : "carretera"}.</div>`}
+  <button class="btn primary block" data-open="club-ruta-new-${disc}" style="margin-top:12px">Nueva ruta</button>`;
+}
+function routeForm(r, disc) {
+  const v = k => esc(r?.[k] ?? "");
+  return `<form class="card rform" id="rform" autocomplete="off">
+    <div class="seg2" role="radiogroup" aria-label="Disciplina"><button type="button" class="${(r?.disc || disc) === "mtb" ? "on" : ""}" data-rdisc="mtb">${BIKE_MTB}MTB</button><button type="button" class="${(r?.disc || disc) === "road" ? "on" : ""}" data-rdisc="road">${BIKE_ROAD}Road</button></div>
+    <label>Zonas de paso<textarea name="ruta" rows="3" required placeholder="Córdoba - Guadalmellato - *Adamuz* - Pedro Abad - Córdoba">${v("ruta")}</textarea><span class="muted small">Separadas por « - », como en las convocatorias. El tramo clave, entre asteriscos.</span></label>
+    <div class="rgrid"><label>Km<input name="km" inputmode="decimal" value="${v("km")}"></label><label>Desnivel (m)<input name="elev_m" inputmode="numeric" value="${v("elev_m")}"></label><label>Tiempo<input name="tiempo" placeholder="3 h" value="${v("tiempo")}"></label></div>
+    <label>Notas<textarea name="notas" rows="2" placeholder="Avituallamiento, firme, dónde se reagrupa…">${v("notas")}</textarea></label>
+    <label>Alternativa<textarea name="alternativa" rows="2" placeholder="Si llueve o hay montería…">${v("alternativa")}</textarea></label>
+    ${r ? `<div class="rtrack"><p class="eyebrow">Track</p>${r.track ? `<div class="cmap"><div class="segm"></div></div>` : `<p class="muted small">Aún no tiene track.</p>`}
+      <div class="cr-btns"><label class="btn" style="margin:0">Subir GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden></label><button type="button" class="btn" id="rcopy">Copiar de otra salida</button></div>
+      <p class="muted small">Del track se quitan el primer y el último kilómetro y medio.</p><div id="rpick"></div></div>` : `<p class="muted small">Guarda la ruta y después añádele el track.</p>`}
+    <p class="ferr" id="rerr" role="alert"></p>
+    <button class="btn primary block" type="submit" id="rsave">Guardar</button>
+    ${r ? `<button class="btn block" type="button" id="rdel">Borrar ruta</button>` : ""}
+  </form>`;
+}
+function wireRouteForm(r, disc) {
+  const f = $("#rform"); if (!f) return;
+  let d = r?.disc || disc;
+  f.querySelectorAll("[data-rdisc]").forEach(b => (b.onclick = () => { d = b.dataset.rdisc; f.querySelectorAll("[data-rdisc]").forEach(x => x.classList.toggle("on", x === b)); }));
+  if (r?.track) drawTrack(f.querySelector(".rtrack .cmap"), r.track);
+  const save = async force => {
+    const body = Object.fromEntries(new FormData(f)); body.disc = d; body.id = r?.id; body.force = !!force;
+    if (!String(body.ruta || "").trim()) { $("#rerr").textContent = "Escribe las zonas de paso."; return; }
+    $("#rsave").disabled = true;
+    const res = await callFn("club_route_save", body);
+    $("#rsave").disabled = false;
+    if (res.error === "parecida") { if (confirm(`Se parece a «${res.parecida.replace(/\*/g, "")}». ¿Guardarla igualmente como otra ruta?`)) return save(true); return; }
+    if (!res.ok) { $("#rerr").textContent = "No se pudo guardar. Inténtalo otra vez."; return; }
+    await loadRoutes(true); toast("Ruta guardada");
+    if (!r) history.replaceState({ s: "club-ruta-" + res.id, app: 1 }, "", "#club-ruta-" + res.id);
+    renderSheet();
+  };
+  f.onsubmit = e => { e.preventDefault(); save(false); };
+  const del = $("#rdel"); if (del) del.onclick = async () => { if (!confirm("¿Borrar esta ruta de la biblioteca del club? No se puede deshacer.")) return; const res = await callFn("club_route_delete", { id: r.id }); if (res.ok) { await loadRoutes(true); sheetBack(); toast("Ruta borrada"); } else toast("No se pudo borrar."); };
+  const gpx = $("#gpx"); if (gpx) gpx.onchange = async () => {
+    const file = gpx.files[0]; if (!file) return;
+    if (file.size > 8e6) { $("#rerr").textContent = "El GPX es demasiado grande."; return; }
+    const res = await callFn("club_route_track", { id: r.id, gpx: await file.text() });
+    if (!res.ok) { $("#rerr").textContent = res.error === "sin_track" ? "Ese archivo no tiene un track que pueda leer." : "No se pudo subir."; return; }
+    await loadRoutes(true); toast("Track guardado"); renderSheet();
+  };
+  const cp = $("#rcopy"); if (cp) cp.onclick = async () => {
+    const box = $("#rpick"); box.innerHTML = `<p class="muted small">Cargando tus salidas…</p>`;
+    if (!CL.myRides) { const res = await callFn("club_my_rides"); CL.myRides = res.ok ? res.rides : []; }
+    box.innerHTML = CL.myRides.length ? `<section class="card list rpick">${CL.myRides.map(x => `<button type="button" class="mrow" data-rpick="${esc(x.id)}"><span class="mtxt"><span class="t">${esc(dshort(x.date))} · ${esc(x.title || "Salida")}</span><span class="m">${x.km ?? "–"} km · ${x.elev_m ?? "–"} m</span></span></button>`).join("")}</section>` : `<p class="muted small">No tienes salidas con track en la app.</p>`;
+    box.querySelectorAll("[data-rpick]").forEach(b => (b.onclick = async () => {
+      b.disabled = true;
+      const res = await callFn("club_route_track", { id: r.id, ride_id: b.dataset.rpick });
+      if (!res.ok) { b.disabled = false; toast("No se pudo copiar."); return; }
+      await loadRoutes(true); toast("Track copiado"); renderSheet();
+    }));
+  };
+}
+function sociosView() {
+  const ms = CL.members || [];
+  const row = m => `<div class="soc" data-soc="${esc(m.id)}">${avatarHTML(m.name, m.avatar, 40)}<div class="mtxt"><p class="t">${esc(m.name)}</p>
+    <div class="seg3" role="radiogroup" aria-label="Pertenencia de ${esc(m.name)}">${[["socio", "Socio"], ["amigo", "Amigo"], ["", "Pendiente"]].map(([k, l]) => `<button type="button" class="${(m.role || "") === k ? "on" : ""}" data-role="${k}" aria-pressed="${(m.role || "") === k}">${l}</button>`).join("")}</div>
+    <label class="soc-adm"><span>Admin</span><button type="button" class="switch ${m.admin ? "on" : ""}" data-adm aria-label="Administrador del club" ${m.id === S.profile?.id ? "disabled" : ""}></button></label></div></div>`;
+  return `<p class="muted small" style="margin:2px 4px 10px">Solo la junta sabe quién es socio. Los socios llevan el escudo; los amigos del club, un aro discontinuo. Los administradores gestionan rutas y socios.</p>
+  <section class="card list">${ms.map(row).join("")}</section>`;
+}
+function wireSocios() {
+  $("#scontent").querySelectorAll("[data-soc]").forEach(el => {
+    const m = CL.members.find(x => x.id === el.dataset.soc);
+    const put = async () => { const res = await callFn("club_member_set", { user_id: m.id, role: m.role, admin: m.admin, since_year: m.since_year }); if (!res.ok) toast("No se pudo guardar."); else { S.clubAt = 0; } };
+    el.querySelectorAll("[data-role]").forEach(b => (b.onclick = () => { m.role = b.dataset.role || null; el.querySelectorAll("[data-role]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }); put(); }));
+    const ad = el.querySelector("[data-adm]"); ad.onclick = () => { m.admin = !m.admin; ad.classList.toggle("on", m.admin); put(); };
+  });
+}
+// Hojas del club. Devuelve true si la ha pintado.
+function clubSheet(h, sc) {
+  if (h.startsWith("cs-")) {
+    const r = (S.club?.rides || []).find(x => x.id === h.slice(3));
+    $("#st").textContent = r ? clubDay(r.date) : "Salida del club"; $("#back-l").textContent = "Club";
+    if (!r) { sc.innerHTML = S.club ? `<div class="empty">Esta salida ya no está en el club.</div>` : `<div class="empty">Cargando…</div>`; if (!S.club) loadClub(true); return true; }
+    r.expanded = true; sc.innerHTML = clubRideCard(r, true); clubTips(); return true;
+  }
+  if (h === "club-rutas") {
+    $("#st").textContent = "Rutas del club"; $("#back-l").textContent = "Club";
+    const disc = store.get("club-rtab", "mtb");
+    if (!CL.routes) { sc.innerHTML = `<div class="empty">Cargando…</div>`; loadRoutes().then(() => location.hash === "#club-rutas" && renderSheet()); return true; }
+    sc.innerHTML = routesView(disc);
+    sc.querySelectorAll("[data-rtab]").forEach(b => (b.onclick = () => { store.set("club-rtab", b.dataset.rtab); renderSheet(); }));
+    return true;
+  }
+  if (h.startsWith("club-ruta-")) {
+    const id = h.slice(10), isNew = id.startsWith("new-"), disc = isNew ? id.slice(4) : null;
+    $("#back-l").textContent = "Rutas";
+    if (!CL.routes) { sc.innerHTML = `<div class="empty">Cargando…</div>`; loadRoutes().then(() => location.hash === "#" + h && renderSheet()); return true; }
+    const r = isNew ? null : CL.routes.find(x => x.id === id);
+    $("#st").textContent = isNew ? "Nueva ruta" : "Ruta";
+    if (!isNew && !r) { sc.innerHTML = `<div class="empty">Esta ruta ya no está.</div>`; return true; }
+    if (sc.dataset.id === h && document.activeElement?.closest?.("#rform")) return true;
+    sc.dataset.id = h; sc.innerHTML = routeForm(r, disc || "mtb"); wireRouteForm(r, disc || "mtb"); return true;
+  }
+  if (h === "club-socios") {
+    $("#st").textContent = "Socios"; $("#back-l").textContent = "Club";
+    if (!CL.members) { sc.innerHTML = `<div class="empty">Cargando…</div>`; callFn("club_members").then(res => { if (res.ok) { CL.members = res.members; if (location.hash === "#club-socios") renderSheet(); } }); return true; }
+    sc.innerHTML = sociosView(); wireSocios(); return true;
+  }
+  return false;
 }
 
 /* ---------- Uso de la fase Beta (solo Manu) ---------- */
@@ -1268,7 +1572,8 @@ function renderSheet() {
   const sc = $("#scontent");
   $("#sact").innerHTML = "";
   sh.classList.toggle("chatmode", h.startsWith("c-") || h === "coach");
-  if (h === "ajustes") {
+  if (clubOn() && clubSheet(h, sc)) { /* hojas del club */ }
+  else if (h === "ajustes") {
     $("#st").textContent = "Ajustes"; $("#back-l").textContent = "Volver"; sc.innerHTML = settingsView();
     $("#logout").onclick = async () => { await sb.auth.signOut(); };
     const ic = $("#icu-connect"); if (ic) ic.onclick = () => startConnect(ic);
@@ -1280,7 +1585,7 @@ function renderSheet() {
     else { sc.innerHTML = `<header><h1>Qué ve la grupeta</h1></header>` + shareCard(true); wireShare(); }
   } else if (h.startsWith("m-") || h === "subidas") {
     const m = h === "subidas" ? null : S.community?.members.find(x => x.id === h.slice(2));
-    $("#back-l").textContent = "Grupeta";
+    $("#back-l").textContent = clubOn() ? "Club" : "Grupeta";
     if (h === "subidas") { $("#st").textContent = "Subidas del club"; sc.innerHTML = `<header><h1>Subidas del club</h1><p class="muted">Mejor tiempo de cada uno, con el historial de todas sus salidas. Carretera y MTB van por separado.</p></header>` + (S.community?.subidas || []).map(climbCard).join(""); }
     else if (!S.community) { sc.innerHTML = `<div class="empty">Cargando…</div>`; loadCommunity(true); }
     else if (!m) sc.innerHTML = `<div class="empty">No encuentro a este compañero.</div>`;
@@ -1312,7 +1617,7 @@ function renderSheet() {
   } else if (h === "coach") {
     $("#back-l").textContent = "";
     if (sc.dataset.id === h && sh.classList.contains("on") && $("#talklog")) paintTalk();
-    else { sc.dataset.id = h; sc.innerHTML = `<div class="chatlog" id="talklog" aria-live="polite"></div><div id="chatfoot"></div>`; paintTalk(); if (!TALK.loaded) loadTalk().then(() => location.hash === "#coach" && paintTalk()); }
+    else { sc.dataset.id = h; sc.innerHTML = `<div class="chatlog" id="talklog" aria-live="polite"></div><div id="chatfoot"></div>`; paintTalk(); if (!TALK.loaded) loadTalk().then(() => location.hash === "#coach" && paintTalk()); if (clubOn() && !S.club) loadClub(); }
   } else if (h.startsWith("c-")) {
     const r = S.rides.find(x => x.id === h.slice(2));
     $("#back-l").textContent = "";
@@ -1340,8 +1645,10 @@ function render() {
   if (!location.hash && document.visibilityState === "visible") trackView("tab:" + (views[tab] ? tab : "semana"));
   wireAsk(); wireStrip(); wireStrip2(); setTimeout(maybeNewRide, 400); syncInvite(); setTimeout(maybeInvite, 1200);
   const fz = $("#fz"); if (fz) fz.style.visibility = tab === "salidas" ? "" : "hidden";
-  $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: "Grupeta", plan: "Plan" }[tab];
-  if (tab === "grupeta") { wireGroup(); loadCommunity(); }
+  $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: clubOn() ? "Club" : "Grupeta", plan: "Plan" }[tab];
+  if (tab === "grupeta" && clubOn()) $("#tt").innerHTML = `<span class="ttclub">${SHIELD(18, "var(--pine)")}Tikismikis</span>`;
+  { const gt = document.querySelector('.tab[data-tab="grupeta"]'); if (gt && clubOn() && !gt.dataset.club) { gt.dataset.club = 1; gt.innerHTML = `${ICON.club}<span>Club</span>`; } }
+  if (tab === "grupeta") { wireGroup(); loadCommunity(); loadClub(); }
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   const pend = S.rides.filter(r => r.status === "pendiente").length, bd = $("#badge");
   bd.hidden = !pend; bd.textContent = pend;
@@ -1917,7 +2224,7 @@ function paintTalk() {
     if (m.role === "user") return `<div class="msg me">${esc(m.content).replace(/\n/g, "<br>")}<span class="tm">${m.failed ? '<span class="noans">Sin respuesta</span>' : hhmm(m.at) + IC.seen}</span></div>`;
     const done = (m.apuntado || []).map(d => `<div class="tdone">${TCK}${tDay(d.fecha)} · ${esc(d.tipo)}</div>`).join("");
     const chips = m === lastA && !TALK.busy && m.opciones?.length && ms[ms.length - 1] === m ? `<div class="tchips">${m.opciones.map(o => `<button class="chip" data-topt="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : "";
-    return `${done}<div class="msg co">${md(m.content).replace(/\n/g, "<br>")}<span class="tm">${hhmm(m.at)}</span></div>${talkProp(m)}${chips}`;
+    return `${done}<div class="msg co">${md(m.content).replace(/\n/g, "<br>")}<span class="tm">${hhmm(m.at)}</span></div>${talkProp(m)}${talkClub(m)}${chips}`;
   };
   log.innerHTML = (ms.length ? `<span class="sys">${dayChip(ms[0].at)}</span>` : "")
     + bub({ role: "assistant", content: "Cuéntame lo que sea: una convocatoria, un cambio de planes, una duda o cómo estás. Lo que decidas lo apunto; si hay que mover algo más, te lo propongo y tú decides.", at: ms[0]?.at })
@@ -2130,6 +2437,7 @@ function viewOfHash(h) {
   if (h.startsWith("r-")) return "salida"; if (h.startsWith("c-")) return "chat_salida"; if (h.startsWith("m-")) return "miembro_grupeta";
   if (h.startsWith("wo-")) return "entreno"; if (h.startsWith("f-")) return "fuerza"; if (h.startsWith("o-") || h.startsWith("otra-")) return "otra"; if (h.startsWith("b-")) return "bloqueada";
   if (h === "coach") return "chat_coach";
+  if (h.startsWith("cs-")) return "salida_club"; if (h.startsWith("club-ruta-")) return "club_ruta"; if (h === "club-rutas") return "club_rutas"; if (h === "club-socios") return "club_socios";
   return /^[a-z_]{1,30}$/.test(h) ? h : null;
 }
 async function doInvite() {
