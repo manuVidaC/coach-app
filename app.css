@@ -865,3 +865,7 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .cpaste textarea{width:100%;min-height:200px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px;line-height:1.4}
 .cpaste textarea:focus{outline:2px solid var(--pine);outline-offset:-1px}
 .cadd{margin-top:4px}
+.ctile.soon{cursor:default}
+.ctile.soon .cpic{opacity:1}
+.ctile.soon .cbg,.ctile.soon .cobj{filter:grayscale(.85) brightness(.7)}
+.ctile.soon .ct{color:var(--faint)}
