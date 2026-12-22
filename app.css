@@ -869,3 +869,8 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .ctile.soon .cpic{opacity:1}
 .ctile.soon .cbg,.ctile.soon .cobj{filter:grayscale(.85) brightness(.7)}
 .ctile.soon .ct{color:var(--faint)}
+
+/* v1.23 · Reajustar la semana al apuntarse a una convocatoria */
+.cwk[hidden]{display:none}
+.cwk .tprop{margin:0}
+.cwk .cwk-ok{justify-content:center}

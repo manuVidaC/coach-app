@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.22.1";
+const VERSION = "1.23.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -384,7 +384,7 @@ function subscribe() {
 async function callFn(action, body) {
   const { data } = await sb.auth.getSession();
   const tok = data.session?.access_token;
-  const base = ["community", "share", "admin", "seen", "view"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("club_") ? SUPA_URL + "/functions/v1/club" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : action.startsWith("other_") ? SUPA_URL + "/functions/v1/other" : FN;
+  const base = ["community", "share", "admin", "seen", "view"].includes(action) ? SUPA_URL + "/functions/v1/social" : ["replan", "broadcast", "workout_push", "workout_remove"].includes(action) ? SUPA_URL + "/functions/v1/planner" : action.startsWith("club_") ? SUPA_URL + "/functions/v1/club" : action.startsWith("cweek_") ? SUPA_URL + "/functions/v1/clubweek" : action.startsWith("talk") ? SUPA_URL + "/functions/v1/talk" : action.startsWith("other_") ? SUPA_URL + "/functions/v1/other" : FN;
   const r = await fetch(`${base}?a=${action}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, apikey: SUPA_KEY }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({ ok: false, error: "red" }));
   return j;
@@ -1173,7 +1173,7 @@ const ICO_GROUP = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 2
 const ICO_MAP = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 3 1"/><path d="M9 4l6 2 6-2v6"/><path d="M9 4v14"/><path d="M18 22s-4-3.3-4-6.3a4 4 0 0 1 8 0c0 3-4 6.3-4 6.3z"/><circle cx="18" cy="15.7" r="1.3"/></svg>';
 const ICO_EDIT = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 const PIN = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
-const CL = { busy: false, tips: {}, routes: null, members: null, myRides: null, later: store.get("club-later", []) };
+const CL = { week: {}, busy: false, tips: {}, routes: null, members: null, myRides: null, later: store.get("club-later", []) };
 const thou = n => String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const discTxt = d => d === "mtb" ? "MTB" : d === "road" ? "carretera" : "";
 // Las zonas de paso tal cual las escribe el club; el tramo clave entre asteriscos va en negrita.
@@ -1193,7 +1193,7 @@ async function loadClub(force = false) {
   const res = await callFn("club_state");
   CL.busy = false;
   if (res.ok) {
-    S.club = res; S.clubAt = Date.now();
+    S.club = res; S.clubAt = Date.now(); loadWeekFit();
     if (tab === "grupeta" && $("#content") && !location.hash) { $("#content").innerHTML = groupView(); wireGroup(); }
     if (/^#(cs-|coach)/.test(location.hash)) renderSheet();
     clubTips();
@@ -1208,6 +1208,36 @@ function clubTips() {
     if (res.ok) r.tip = res.tip;
     const el = document.querySelector(`[data-ctip="${r.id}"]`); if (el) el.outerHTML = tipHTML(r);
   });
+}
+// Reajustar la semana al apuntarse (v1.23, función «clubweek»): si la convocatoria choca con una sesión dura del día de
+// antes o de después, lo dice; «Reajustar» pide propuesta al coach y nada cambia hasta «Aplicar». Al borrarse, ofrece recuperar.
+async function loadWeekFit() {
+  if (!(S.club?.rides || []).length) return;
+  const res = await callFn("cweek_state"); if (!res.ok) return;
+  CL.week = res.rides || {}; paintWeekFit();
+}
+function paintWeekFit() { document.querySelectorAll("[data-cwk]").forEach(el => { el.outerHTML = weekFitHTML(el.dataset.cwk); }); }
+function weekFitHTML(id) {
+  const w = CL.week[id], wrap = x => `<div class="cwk" data-cwk="${esc(id)}"${x ? "" : " hidden"}>${x}</div>`;
+  if (!w) return wrap("");
+  if (w.k === "aplicada") return wrap(`<p class="tst aplicada cwk-ok">${TCK}Semana reajustada</p>`);
+  const name = d => esc(d.tipo) + (d.duracion && !/^0/.test(d.duracion) ? " · " + esc(d.duracion) : "");
+  const rows = w.dias.map(d => `<div class="trow"><b>${tDay(d.fecha)}</b><span>${d.antes ? `<s>${esc(d.antes)}</s><br>` : ""}${name(d)}${d.tentativa ? '<br><span class="ttag">Propuesta · si puedes</span>' : ""}</span></div>`).join("");
+  const [t, a1, l1, l2] = { choque: ["Dos días duros seguidos", "propose", "Reajustar", "Dejarla así"], propuesta: ["Así quedaría", "apply", "Aplicar", "Ahora no"], recuperar: ["¿Recuperas lo que tenías?", "restore", "Recuperar", "Dejarla así"] }[w.k];
+  const busy = CL.weekBusy === id;
+  return wrap(`<section class="tprop"><p class="eyebrow">${t}</p>${rows}${w.nota ? `<p class="tnote">${esc(w.nota)}</p>` : ""}${busy ? `<p class="tst" role="status">${a1 === "propose" ? "Mirando tu semana…" : "Guardando…"}</p>` : `<div class="tbtns"><button class="btn primary" data-cwa="${a1}" data-cwid="${esc(id)}">${l1}</button><button class="btn" data-cwa="dismiss" data-cwid="${esc(id)}">${l2}</button></div>`}</section>`);
+}
+function showWeekFit(id) { const el = [...document.querySelectorAll(`[data-cwk="${id}"]`)].pop(); if (el && !el.hidden) el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+async function weekFitDo(btn) {
+  const id = btn.dataset.cwid, a = btn.dataset.cwa; if (CL.weekBusy) return;
+  CL.weekBusy = id; paintWeekFit();
+  let res; try { res = await callFn("cweek_" + a, { ride_id: id }); } catch { res = { ok: false, error: "red" }; }
+  CL.weekBusy = null;
+  if ("view" in res) { if (res.view) CL.week[id] = res.view; else delete CL.week[id]; }
+  if (!res.ok) toast(res.error === "cambiado" ? "Tu plan ha cambiado. Míralo otra vez." : limitMsg(res, "mensajes al Coach") || "No se pudo hacer. Inténtalo otra vez.");
+  else if (a === "apply" || a === "restore") { toast(a === "apply" ? "Semana reajustada" : "Sesión recuperada"); try { await loadAll(); } catch {} }
+  paintWeekFit();
+  if (res.ok && a === "propose") showWeekFit(id);
 }
 function tipHTML(r) {
   let t = null; try { t = r.tip ? JSON.parse(r.tip) : null; } catch {}
@@ -1236,6 +1266,7 @@ function clubRideCard(r, full) {
     ${r.route?.track ? `<button class="link inline cr-map" data-cmap="${esc(r.id)}" aria-expanded="false">Ver ruta en el mapa</button><div class="cmap" hidden></div>` : ""}
     ${tipHTML(r)}
     <div class="cr-btns"><button class="btn ${r.voy ? "" : "primary"}" data-cvoy="${esc(r.id)}" aria-pressed="${r.voy}">${r.voy ? TCK + "Apuntado" : "Me apunto"}</button><button class="btn" data-ctalk="${esc(r.id)}">Hablar con el coach</button></div>
+    ${weekFitHTML(r.id)}
     ${full ? clubRideAdmin(r) : ""}
   </div></section>`;
 }
@@ -1363,6 +1394,7 @@ async function clubVoy(btn) {
   toast(r.voy ? `Apuntada en tu plan: ${clubDay(r.date)}` : "Quitada de tu plan");
   try { await loadAll(); } catch {}
   if (location.hash) renderSheet(); else render();
+  await loadWeekFit(); showWeekFit(r.id);
 }
 function clubTalk(id) {
   const r = (S.club?.rides || []).find(x => x.id === id); if (!r) return;
@@ -1372,9 +1404,10 @@ function clubTalk(id) {
   openSheet("coach");
 }
 document.addEventListener("click", async e => {
-  const t = e.target.closest?.("[data-cvoy],[data-ctalk],[data-cmap],[data-coff],[data-chide],[data-cshare],[data-cvoy2],[data-clater]"); if (!t) return;
+  const t = e.target.closest?.("[data-cvoy],[data-ctalk],[data-cmap],[data-coff],[data-chide],[data-cshare],[data-cvoy2],[data-clater],[data-cwa]"); if (!t) return;
   e.preventDefault(); e.stopPropagation();
   if (t.dataset.cvoy) return clubVoy(t);
+  if (t.dataset.cwa) return weekFitDo(t);
   if (t.dataset.ctalk) return clubTalk(t.dataset.ctalk);
   if (t.dataset.cmap) return clubMap(t);
   if (t.dataset.coff) { t.disabled = true; const res = await callFn("club_ride", { ride_id: t.dataset.coff, official: t.dataset.v === "1" }); if (res.ok) { await loadClub(true); toast("Hecho"); } else { t.disabled = false; toast("No se pudo cambiar."); } return; }
@@ -1404,7 +1437,7 @@ function talkClub(m) {
   if (c.estado === "privada") return `<p class="tst cclub-p">Solo para ti · no se comparte</p>`;
   const r = (S.club?.rides || []).find(x => x.id === c.ride_id);
   const voy = r?.voy, later = CL.later.includes(c.ride_id);
-  return `<section class="tprop cclub off"><p class="tst aplicada">${TCK}${c.estado === "ya" ? "Ya estaba en Club" : "Compartida en Club"}</p>${voy ? `<p class="tst aplicada">${TCK}Apuntado · en tu plan</p>` : later || !c.ride_id ? "" : `<p class="tnote">¿Te apuntas? Si dices que sí, la pongo en tu plan ese día.</p><div class="tbtns"><button class="btn primary" data-cvoy2="${esc(c.ride_id)}">Me apunto</button><button class="btn" data-clater="${esc(c.ride_id)}">Aún no lo sé</button></div>`}</section>`;
+  return `<section class="tprop cclub off"><p class="tst aplicada">${TCK}${c.estado === "ya" ? "Ya estaba en Club" : "Compartida en Club"}</p>${voy ? `<p class="tst aplicada">${TCK}Apuntado · en tu plan</p>${weekFitHTML(c.ride_id)}` : later || !c.ride_id ? "" : `<p class="tnote">¿Te apuntas? Si dices que sí, la pongo en tu plan ese día.</p><div class="tbtns"><button class="btn primary" data-cvoy2="${esc(c.ride_id)}">Me apunto</button><button class="btn" data-clater="${esc(c.ride_id)}">Aún no lo sé</button></div>`}</section>`;
 }
 
 /* ---------- Gestión del club: rutas y socios (solo administradores) ---------- */
