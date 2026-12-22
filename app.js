@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.20.5";
+const VERSION = "1.21.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1122,7 +1122,7 @@ function wireShare() {
     }
   };
 }
-function wireGroup() { wireShare(); }
+function wireGroup() { wireShare(); wireClub(); }
 const dshort = d => { const x = pd(d); return `${DAYS[x.getDay()]} ${x.getDate()} ${MON[x.getMonth()]}`; };
 function lastRide(m) {
   const r = m.salidas?.[0];
@@ -1226,7 +1226,7 @@ function clubRideCard(r, full) {
   const disc = discTxt(r.disc);
   const head = r.official
     ? `<div class="cr-h">${SHIELD(20)}<b>Ruta oficial${disc ? " " + disc : ""}</b><span>Tikismikis</span></div>`
-    : `<div class="cr-h plain"><b>Salida${disc ? " " + disc : ""}</b><span>${r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""}</span></div>`;
+    : `<div class="cr-h plain"><b>Convocatoria${disc ? " " + disc : ""}</b><span>${r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""}</span></div>`;
   const lines = [r.ruta ? `Ruta: ${rutaHTML(r.ruta)}` : "", ...(r.lineas || []).map(esc)].filter(Boolean);
   const meta = [r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.tiempo ? esc(r.tiempo) : ""].filter(Boolean).join(" · ");
   return `<section class="card cride${r.official ? " off" : ""}">${head}<div class="cr-b">
@@ -1258,27 +1258,77 @@ function clubMemberRow(m) {
   const sub = role === "socio" ? `${cm.since_year ? "Socio desde " + cm.since_year : "Socio"} · ${lastRide(m)}` : role === "amigo" ? `Amigo del club · ${lastRide(m)}` : lastRide(m);
   return `<button class="mrow cmem${m.me ? " me" : ""}" data-member="${esc(m.id)}"><span class="cmav ${role || ""}">${avatarHTML(m.name, m.avatar, 44)}${role === "socio" ? `<span class="cbadge">${SHIELD(14, "var(--pine)")}</span>` : ""}</span><div class="mtxt"><p class="t">${esc(m.name)}${m.me ? ` <span class="youtag">Tú</span>` : ""}${m.me && S.club?.me?.admin ? ` <span class="ctag">Admin</span>` : ""}</p><p class="m">${sub}</p></div><span class="chev">›</span></button>`;
 }
-function clubView() {
-  const c = S.community, k = S.club;
-  if (!k) { loadClub(); }
-  const rs = clubSorted(), main = rs.filter(r => r.expanded), rest = rs.filter(r => !r.expanded);
-  const rides = !k ? `<div class="empty">Cargando las salidas del club…</div>`
-    : rs.length ? main.map(r => clubRideCard(r)).join("") + (rest.length ? `<h2 class="sect">Más salidas</h2><section class="card list">${rest.map(clubCompact).join("")}</section>` : "")
-    : `<section class="card cempty">${SHIELD(26, "var(--pine)")}<p><b>Aún no hay salidas del club.</b></p><p class="muted small">Cuando alguien pegue una convocatoria en «Cuéntale al coach» y diga que es del club, aparecerá aquí, preparada para cada uno.</p><button class="btn primary" data-open="coach">Pegar una convocatoria</button></section>`;
+const CLUB_ILL = {
+  rutas: '<svg aria-hidden="true" width="120" height="120" viewBox="0 0 120 120"><defs><radialGradient id="clrug" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".6" stop-color="#000" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><linearGradient id="clrua" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6fbf8"/><stop offset="1" stop-color="#c6ddd1"/></linearGradient><linearGradient id="clrub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9e9e0"/><stop offset="1" stop-color="#9dbfae"/></linearGradient><radialGradient id="clruc" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#ffe0b3"/><stop offset=".5" stop-color="#f2a65a"/><stop offset="1" stop-color="#c2661f"/></radialGradient></defs><ellipse cx="60" cy="106" rx="44" ry="8" fill="url(#clrug)"/><path d="M16 40 42 32 48 92 20 100Z" fill="url(#clrua)"/><path d="M42 32 72 40 76 100 48 92Z" fill="url(#clrub)"/><path d="M72 40 100 32 104 92 76 100Z" fill="url(#clrua)"/><path d="M16 40 42 32 72 40 100 32" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.4" stroke-linejoin="round"/><path d="M20 74c6-6 14-4 19-9 4-4 4-10 6-12l2 23-25 10Z" fill="#4fa97f" opacity=".45"/><path d="M74 74c6 2 10-4 16-4 5 0 8 4 12 2l1 18-27 8Z" fill="#4fa97f" opacity=".45"/><path d="M27 86c7-5 8-17 17-19s10 10 19 7 5-17 14-19c6-1 9 2 11 0" fill="none" stroke="#fff6ea" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><path d="M27 86c7-5 8-17 17-19s10 10 19 7 5-17 14-19c6-1 9 2 11 0" fill="none" stroke="#134a34" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="86" r="3.6" fill="#fff6ea" stroke="#134a34" stroke-width="2.2"/><ellipse cx="88" cy="56" rx="7" ry="2.6" fill="#0e1513" opacity=".28"/><path d="M88 56s-15-15-15-26a15 15 0 0 1 30 0c0 11-15 26-15 26Z" fill="url(#clruc)"/><circle cx="88" cy="30" r="5.4" fill="#fff6ea"/><path d="M78 24a12 12 0 0 1 8-7" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/></svg>',
+  miembros: '<svg aria-hidden="true" width="120" height="120" viewBox="0 0 120 120"><defs><radialGradient id="clmig" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".6" stop-color="#000" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><linearGradient id="clmia" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fb488"/><stop offset="1" stop-color="#134a34"/></linearGradient><linearGradient id="clmis" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3f9a70"/><stop offset="1" stop-color="#123f2d"/></linearGradient><linearGradient id="clmik" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6f5e3"/><stop offset="1" stop-color="#a6e6c4"/></linearGradient><radialGradient id="clmic" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#ffe0b3"/><stop offset=".5" stop-color="#f2a65a"/><stop offset="1" stop-color="#c2661f"/></radialGradient></defs><ellipse cx="60" cy="106" rx="40" ry="8" fill="url(#clmig)"/><path d="M40 24 14 42l11 20 17-9Z" fill="url(#clmis)"/><path d="M80 24l26 18-11 20-17-9Z" fill="url(#clmis)"/><path d="M14 42l11 20 5-2.6-11-20Z" fill="#f2a65a"/><path d="M106 42 95 62l-5-2.6 11-20Z" fill="#c2661f"/><path d="M40 24 50 18c4 6 16 6 20 0l10 6 2 74H38Z" fill="url(#clmia)"/><path d="M70 28 80 24l2 74H72Z" fill="#0f3a29" opacity=".3"/><path d="M50 18c4 6 16 6 20 0l3 2c-4 10-22 10-26 0Z" fill="url(#clmik)"/><path d="M60 28v70" stroke="#0f3a29" stroke-opacity=".45" stroke-width="1.6"/><path d="M42 26 49 21.5" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/><path d="M38 90h44v8H38Z" fill="#0f3a29" opacity=".4"/><path d="M48 42 39 45v7c0 7 4 12 9 14 5-2 9-7 9-14v-7Z" fill="url(#clmic)"/><path d="M48 46 43 48v4c0 4 2 7 5 9Z" fill="#fff6ea" opacity=".55"/></svg>',
+  tramos: '<svg aria-hidden="true" width="120" height="120" viewBox="0 0 120 120"><defs><radialGradient id="cltrg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".6" stop-color="#000" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><linearGradient id="cltra" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe0bd"/><stop offset="1" stop-color="#3a8a64"/></linearGradient><linearGradient id="cltrb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8f6a"/><stop offset="1" stop-color="#123f2d"/></linearGradient><linearGradient id="cltrh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b6e50"/><stop offset="1" stop-color="#0f3326"/></linearGradient><radialGradient id="cltrc" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#ffe0b3"/><stop offset=".5" stop-color="#f2a65a"/><stop offset="1" stop-color="#c2661f"/></radialGradient></defs><ellipse cx="60" cy="106" rx="46" ry="8" fill="url(#cltrg)"/><path d="M58 104 84 52 112 104Z" fill="url(#cltrh)"/><path d="M10 104 46 30 80 104Z" fill="url(#cltrb)"/><path d="M10 104 46 30 52 42 36 104Z" fill="url(#cltra)"/><path d="M46 30 54 46 49 49 45 44 40 47Z" fill="#effaf4"/><path d="M30 102c9-6 4-14 14-18s15 3 18-7-6-12-2-21c2-4 4-6 0-11" fill="none" stroke="#fff6ea" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 5"/><path d="M46 31V10" stroke="#e7eeea" stroke-width="2.6" stroke-linecap="round"/><path d="M47 10h20l-5 6.5 5 6.5H47Z" fill="url(#cltrc)"/></svg>',
+};
+// Portada del Club: un carrusel de secciones arriba (siempre en el mismo sitio) y, debajo, solo la sección elegida.
+const CLUB_SECS = [["conv", "Convocatorias"], ["rutas", "Rutas"], ["miembros", "Miembros"], ["tramos", "Tramos"]];
+const CLUB_BG = { conv: "#1e4a3b", rutas: "#24453a", miembros: "#1c4f3c", tramos: "#3d3222" };
+const TOPO = c => `<svg aria-hidden="true" class="ctopo" viewBox="0 0 140 136" preserveAspectRatio="none"><g fill="none" stroke="${c}" stroke-width="1.2"><path d="M-10 104c24-16 46 6 70-8s38-34 92-20"/><path d="M-10 86c26-14 42 4 66-12s42-30 96-16"/><path d="M-10 68c24-12 44 2 64-14s44-26 98-12"/><path d="M-10 50c22-10 44 0 62-14s44-20 100-10"/><path d="M-10 32c22-8 42-2 60-14s46-16 102-8"/><path d="M-10 122c26-16 52 8 76-8s34-34 86-26"/></g></svg>`;
+function clubBest() {
   let best = null;
-  (c?.subidas || []).forEach(x => { const i = x.riders.findIndex(r => r.me); if (i >= 0 && (!best || i < best.pos - 1)) best = { pos: i + 1, name: x.name }; });
-  const climbs = c?.subidas?.length ? `<button class="card clubc" data-open="subidas"><span class="ico">${ICON.trophy}</span><span class="mtxt"><span class="t">Subidas del club</span><span class="m">${best ? `Eres <b>${best.pos}.º</b> en ${esc(best.name)}` : `${c.subidas.length} subida${c.subidas.length === 1 ? "" : "s"} con tiempos del club`}</span></span><span class="chev">›</span></button>` : "";
-  const all = c ? [...c.members].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || String(b.salidas?.[0]?.date || "").localeCompare(String(a.salidas?.[0]?.date || ""))) : [];
-  const toConfirm = c ? c.members.filter(m => !k?.members?.[m.id]?.role).length : 0;
-  const admin = k?.me?.admin ? `<h2 class="sect">Gestión del club <span class="ctag">Solo admin</span></h2><section class="card list">
-    <button class="mrow" data-open="club-rutas"><span class="ico cico">${ICO_MAP}</span><span class="mtxt"><span class="t">Rutas del club</span><span class="m">${k.routes_n.mtb} MTB · ${k.routes_n.road} carretera</span></span><span class="chev">›</span></button>
-    <button class="mrow" data-open="club-socios"><span class="ico cico">${SHIELD(20, "var(--pine)")}</span><span class="mtxt"><span class="t">Socios</span><span class="m">${toConfirm ? `${toConfirm} por confirmar` : "Todos confirmados"}</span></span><span class="chev">›</span></button></section>` : "";
-  return `<header><p class="eyebrow">Club</p><h1>Tikismikis</h1></header>
-  ${rides}
-  <h2 class="sect">Miembros</h2>
-  ${c ? `<section class="card list">${all.map(clubMemberRow).join("")}</section>` : `<div class="empty">Cargando…</div>`}
-  ${climbs}
-  ${admin}`;
+  (S.community?.subidas || []).forEach(x => { const i = x.riders.findIndex(r => r.me); if (i >= 0 && (!best || i < best.pos - 1)) best = { pos: i + 1, name: x.name }; });
+  return best;
+}
+function clubSec() {
+  const s = store.get("club-sec", "conv");
+  return CLUB_SECS.some(([k]) => k === s) && (s !== "tramos" || S.community?.subidas?.length) ? s : "conv";
+}
+function clubReel(sec) {
+  const c = S.community, best = clubBest();
+  const faces = (c?.members || []).filter(m => !m.me).slice(0, 3);
+  const extra = {
+    miembros: faces.length ? `<span class="cstack">${faces.map(m => avatarHTML(m.name, m.avatar, 26)).join("")}</span>` : "",
+    tramos: best ? `<span class="cchip amb">${best.pos}.º</span>` : "",
+  };
+  const pic = { conv: `<img alt="" src="img/club/convocatorias.webp" width="126" height="126" class="cimg">`, rutas: CLUB_ILL.rutas, miembros: CLUB_ILL.miembros, tramos: CLUB_ILL.tramos };
+  return `<nav class="creel" aria-label="Secciones del club">${CLUB_SECS.filter(([k]) => k !== "tramos" || c?.subidas?.length).map(([k, l]) =>
+    `<button class="ctile${k === sec ? " on" : ""}" data-csec="${k}" ${k === sec ? 'aria-current="true"' : ""}><span class="cpic"><span class="cbg" style="background:radial-gradient(120% 90% at 30% 20%,${CLUB_BG[k]} 0%,#121a17 110%)">${TOPO(k === "tramos" ? "#ffd29a" : "#9fe0b8")}</span><span class="cobj">${pic[k]}</span>${extra[k] || ""}</span><span class="ct">${l}</span></button>`).join("")}</nav>`;
+}
+function clubConv() {
+  const k = S.club;
+  if (!k) return `<div class="empty">Cargando…</div>`;
+  const rs = clubSorted(), main = rs.filter(r => r.expanded), rest = rs.filter(r => !r.expanded);
+  if (!rs.length) return `<section class="card cempty">${SHIELD(26, "var(--pine)")}<p><b>Aún no hay convocatorias del club.</b></p><p class="muted small">Pega una convocatoria en «Cuéntale al coach» y di que es del club: aparecerá aquí, preparada para cada uno.</p><button class="btn primary" data-open="coach">Pegar una convocatoria</button></section>`;
+  return main.map(r => clubRideCard(r)).join("") + (rest.length ? `<details class="cmore"><summary>Otras convocatorias <span class="muted">${rest.length}</span></summary><section class="card list">${rest.map(clubCompact).join("")}</section></details>` : "");
+}
+function clubRutas() {
+  if (!CL.routes) { loadRoutes().then(() => tab === "grupeta" && !location.hash && clubSec() === "rutas" && render()); return `<div class="empty">Cargando…</div>`; }
+  return routesView(store.get("club-rtab", "mtb"));
+}
+function clubMiembros() {
+  const c = S.community, k = S.club; if (!c) return `<div class="empty">Cargando…</div>`;
+  const f = store.get("club-mf", "todos"), q = (CL.q || "").trim().toLowerCase();
+  const all = [...c.members].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || String(b.salidas?.[0]?.date || "").localeCompare(String(a.salidas?.[0]?.date || "")));
+  const ms = all.filter(m => (f === "todos" || k?.members?.[m.id]?.role === (f === "socios" ? "socio" : "amigo")) && (!q || m.name.toLowerCase().includes(q)));
+  return `<label class="csearch"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="cq" placeholder="Buscar" value="${esc(CL.q || "")}" aria-label="Buscar miembros"></label>
+  <div class="ctabs" role="tablist" aria-label="Filtrar miembros">${[["todos", "Todos"], ["socios", "Socios"], ["amigos", "Amigos"]].map(([v, l]) => `<button role="tab" class="${f === v ? "on" : ""}" data-mf="${v}" aria-selected="${f === v}">${l}</button>`).join("")}</div>
+  ${ms.length ? `<section class="card list" id="cmlist">${ms.map(clubMemberRow).join("")}</section>` : `<div class="empty">Nadie coincide.</div>`}
+  ${k?.me?.admin ? `<button class="mrow cadm" data-open="club-socios"><span class="ico cico">${SHIELD(20, "var(--pine)")}</span><span class="mtxt"><span class="t">Gestionar socios</span><span class="m">Socio, amigo o pendiente${k.me.super ? " · administradores" : ""}</span></span><span class="chev">›</span></button>` : ""}`;
+}
+function clubTramos() {
+  const c = S.community; if (!c?.subidas?.length) return `<div class="empty">Aún no hay tramos con tiempos del club.</div>`;
+  return `<section class="card list">${c.subidas.map(x => {
+    const i = x.riders.findIndex(r => r.me), mine = i >= 0 ? x.riders[i] : null;
+    return `<button class="mrow ctram" data-open="subidas"><span class="mtxt"><span class="t">${esc(x.name)}</span><span class="m">${[x.disc ? (x.disc === "mtb" ? "MTB" : "Carretera") : "", mine?.best ? "tu mejor " + esc(mine.best) : "Sin pasar"].filter(Boolean).join(" · ")}</span></span>${i >= 0 ? `<span class="cpos${i === 0 ? " p1" : ""}">${i + 1}.º</span>` : ""}<span class="chev">›</span></button>`;
+  }).join("")}</section>`;
+}
+function clubView() {
+  if (!S.club) loadClub();
+  const sec = clubSec();
+  const body = { conv: clubConv, rutas: clubRutas, miembros: clubMiembros, tramos: clubTramos }[sec]();
+  return `${clubReel(sec)}<div class="csec" data-sec="${sec}">${body}</div>`;
+}
+function wireClub() {
+  const c = $("#content"); if (!c || !clubOn()) return;
+  const reel = c.querySelector(".creel"), on = reel?.querySelector(".ctile.on");
+  if (reel && on) { const l = on.offsetLeft - 16; if (l > reel.scrollLeft + reel.clientWidth - on.offsetWidth - 16 || l < reel.scrollLeft) reel.scrollLeft = Math.max(0, l - 8); }
+  c.querySelectorAll("[data-csec]").forEach(b => (b.onclick = () => { store.set("club-sec", b.dataset.csec); const x = reel.scrollLeft; render(); const r2 = $("#content .creel"); if (r2) r2.scrollLeft = x; }));
+  c.querySelectorAll("[data-rtab]").forEach(b => (b.onclick = () => { store.set("club-rtab", b.dataset.rtab); render(); }));
+  c.querySelectorAll("[data-mf]").forEach(b => (b.onclick = () => { store.set("club-mf", b.dataset.mf); render(); }));
+  const q = $("#cq"); if (q) q.oninput = () => { CL.q = q.value; const pos = q.selectionStart; render(); const n = $("#cq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
 }
 async function clubMap(btn) {
   const box = btn.nextElementSibling, open = box.hidden;
@@ -1310,7 +1360,7 @@ async function clubVoy(btn) {
 }
 function clubTalk(id) {
   const r = (S.club?.rides || []).find(x => x.id === id); if (!r) return;
-  const t = `Sobre la salida del club del ${clubDay(r.date, r.hora).toLowerCase()}${r.ruta ? " (" + r.ruta.replace(/\*/g, "") + ")" : ""}: `;
+  const t = `Sobre la convocatoria del club del ${clubDay(r.date, r.hora).toLowerCase()}${r.ruta ? " (" + r.ruta.replace(/\*/g, "") + ")" : ""}: `;
   store.set("coach-talk-draft", t);
   const box = $("#talk-text"); if (box) box.value = t;
   openSheet("coach");
@@ -1322,7 +1372,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.ctalk) return clubTalk(t.dataset.ctalk);
   if (t.dataset.cmap) return clubMap(t);
   if (t.dataset.coff) { t.disabled = true; const res = await callFn("club_ride", { ride_id: t.dataset.coff, official: t.dataset.v === "1" }); if (res.ok) { await loadClub(true); toast("Hecho"); } else { t.disabled = false; toast("No se pudo cambiar."); } return; }
-  if (t.dataset.chide) { if (!confirm("¿Quitar esta salida del club? Dejará de verse en la pestaña Club.")) return; const res = await callFn("club_ride", { ride_id: t.dataset.chide, hide: true }); if (res.ok) { sheetBack(); await loadClub(true); render(); toast("Quitada del club"); } else toast("No se pudo quitar."); return; }
+  if (t.dataset.chide) { if (!confirm("¿Quitar esta convocatoria del club? Dejará de verse en la pestaña Club.")) return; const res = await callFn("club_ride", { ride_id: t.dataset.chide, hide: true }); if (res.ok) { sheetBack(); await loadClub(true); render(); toast("Quitada del club"); } else toast("No se pudo quitar."); return; }
   // Tarjeta del chat: «¿Es una salida abierta del club?»
   if (t.dataset.cshare) {
     t.closest(".cclub").querySelectorAll("button").forEach(b => (b.disabled = true));
@@ -1344,7 +1394,7 @@ document.addEventListener("click", async e => {
 // En «Cuéntale al coach»: la convocatoria reconocida pregunta una vez si es del club; si se comparte, «¿Vas?».
 function talkClub(m) {
   const c = m.club; if (!c || !clubOn()) return "";
-  if (c.estado === "pendiente") return `<section class="tprop cclub"><p class="eyebrow">${SHIELD(14, "var(--pine)")} ¿Es una salida abierta del club?</p><p class="tnote">Si lo es, la verán los socios con la app.</p><div class="tbtns"><button class="btn primary" data-cshare="${esc(m.at)}" data-v="1">Sí, del club</button><button class="btn" data-cshare="${esc(m.at)}" data-v="0">No, es privada</button></div></section>`;
+  if (c.estado === "pendiente") return `<section class="tprop cclub"><p class="eyebrow">${SHIELD(14, "var(--pine)")} ¿Es una convocatoria abierta del club?</p><p class="tnote">Si lo es, la verán los socios con la app.</p><div class="tbtns"><button class="btn primary" data-cshare="${esc(m.at)}" data-v="1">Sí, del club</button><button class="btn" data-cshare="${esc(m.at)}" data-v="0">No, es privada</button></div></section>`;
   if (c.estado === "privada") return `<p class="tst cclub-p">Solo para ti · no se comparte</p>`;
   const r = (S.club?.rides || []).find(x => x.id === c.ride_id);
   const voy = r?.voy, later = CL.later.includes(c.ride_id);
@@ -1371,7 +1421,7 @@ function routesView(disc) {
   const all = CL.routes || [], rs = all.filter(r => r.disc === disc), n = d => all.filter(r => r.disc === d).length;
   return `<div class="ctabs" role="tablist" aria-label="Tipo de ruta"><button role="tab" class="${disc === "mtb" ? "on" : ""}" data-rtab="mtb" aria-selected="${disc === "mtb"}">${ICO_MTB}MTB · ${n("mtb")}</button><button role="tab" class="${disc === "road" ? "on" : ""}" data-rtab="road" aria-selected="${disc === "road"}">${ICO_ROAD}Road · ${n("road")}</button></div>
   ${rs.length ? `<div class="rlist">${rs.map(r => `<button class="card rrow" data-open="club-ruta-${esc(r.id)}"><span class="rthumb">${r.track ? trackThumb(r.track) : `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6c4 0 4 6 8 6s4-6 8-6M4 18c4 0 4-6 8-6"/></svg>`}</span><span class="rtxt"><span class="t cr-name">${rutaHTML(r.ruta)}</span><span class="m">${routeMeta(r) || "Sin datos"}</span>${r.track ? "" : `<span class="notrack">Sin track</span>`}</span><span class="chev">›</span></button>`).join("")}</div>` : `<div class="empty">No hay rutas de ${disc === "mtb" ? "MTB" : "carretera"}.</div>`}
-  <button class="btn primary block" data-open="club-ruta-new-${disc}" style="margin-top:12px">Nueva ruta</button>`;
+  ${S.club?.me?.admin ? `<button class="btn primary block" data-open="club-ruta-new-${disc}" style="margin-top:12px">Nueva ruta</button>` : ""}`;
 }
 // Texto para compartir, como en las convocatorias: zonas con « - » y el tramo clave entre asteriscos (WhatsApp lo pone en negrita).
 function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return d; }
@@ -1397,8 +1447,7 @@ function routeView(r) {
   <p class="muted small" style="margin:8px 4px 0">Se comparte como una convocatoria para el próximo domingo, con la lista de asistentes para apuntarse.</p>`;
 }
 function wireRouteView(r) {
-  $("#sact").innerHTML = `<button class="iconbtn" id="redit" aria-label="Editar ruta">${ICO_EDIT}</button>`;
-  $("#redit").onclick = () => openSheet("club-ruta-edit-" + r.id);
+  if (S.club?.me?.admin) { $("#sact").innerHTML = `<button class="iconbtn" id="redit" aria-label="Editar ruta">${ICO_EDIT}</button>`; $("#redit").onclick = () => openSheet("club-ruta-edit-" + r.id); }
   if (r.track) drawTrack($("#scontent .rview .cmap"), r.track);
   $("#rcopytxt").onclick = async () => { try { await navigator.clipboard.writeText(routeText(r)); toast("Ruta copiada"); } catch { toast("No se pudo copiar."); } };
 }
@@ -1476,8 +1525,8 @@ function wireSocios() {
 function clubSheet(h, sc) {
   if (h.startsWith("cs-")) {
     const r = (S.club?.rides || []).find(x => x.id === h.slice(3));
-    $("#st").textContent = r ? clubDay(r.date) : "Salida del club"; $("#back-l").textContent = "Club";
-    if (!r) { sc.innerHTML = S.club ? `<div class="empty">Esta salida ya no está en el club.</div>` : `<div class="empty">Cargando…</div>`; if (!S.club) loadClub(true); return true; }
+    $("#st").textContent = r ? clubDay(r.date) : "Convocatoria"; $("#back-l").textContent = "Club";
+    if (!r) { sc.innerHTML = S.club ? `<div class="empty">Esta convocatoria ya no está en el club.</div>` : `<div class="empty">Cargando…</div>`; if (!S.club) loadClub(true); return true; }
     r.expanded = true; sc.innerHTML = clubRideCard(r, true); clubTips(); return true;
   }
   if (h === "club-rutas") {
@@ -1631,7 +1680,7 @@ function renderSheet() {
   } else if (h.startsWith("m-") || h === "subidas") {
     const m = h === "subidas" ? null : S.community?.members.find(x => x.id === h.slice(2));
     $("#back-l").textContent = clubOn() ? "Club" : "Grupeta";
-    if (h === "subidas") { $("#st").textContent = "Subidas del club"; sc.innerHTML = `<header><h1>Subidas del club</h1><p class="muted">Mejor tiempo de cada uno, con el historial de todas sus salidas. Carretera y MTB van por separado.</p></header>` + (S.community?.subidas || []).map(climbCard).join(""); }
+    if (h === "subidas") { const tn = clubOn() ? "Tramos del club" : "Subidas del club"; $("#st").textContent = tn; sc.innerHTML = `<header><h1>${tn}</h1><p class="muted">Mejor tiempo de cada uno, con el historial de todas sus salidas. Carretera y MTB van por separado.</p></header>` + (S.community?.subidas || []).map(climbCard).join(""); }
     else if (!S.community) { sc.innerHTML = `<div class="empty">Cargando…</div>`; loadCommunity(true); }
     else if (!m) sc.innerHTML = `<div class="empty">No encuentro a este compañero.</div>`;
     else { $("#st").textContent = m.me ? "Tú" : m.name.split(" ")[0]; sc.innerHTML = memberDetail(m); }
