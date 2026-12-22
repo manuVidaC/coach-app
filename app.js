@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.21.3";
+const VERSION = "1.22.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1291,8 +1291,9 @@ function clubConv() {
   const k = S.club;
   if (!k) return `<div class="empty">Cargando…</div>`;
   const rs = clubSorted(), main = rs.filter(r => r.expanded), rest = rs.filter(r => !r.expanded);
-  if (!rs.length) return `<section class="card cempty">${SHIELD(26, "var(--pine)")}<p><b>Aún no hay convocatorias del club.</b></p><p class="muted small">Pega una convocatoria en «Cuéntale al coach» y di que es del club: aparecerá aquí, preparada para cada uno.</p><button class="btn primary" data-open="coach">Pegar una convocatoria</button></section>`;
-  return main.map(r => clubRideCard(r)).join("") + (rest.length ? `<details class="cmore"><summary>Otras convocatorias <span class="muted">${rest.length}</span></summary><section class="card list">${rest.map(clubCompact).join("")}</section></details>` : "");
+  if (!rs.length) return `<section class="card cempty">${SHIELD(26, "var(--pine)")}<p><b>Aún no hay convocatorias del club.</b></p><p class="muted small">Pega la convocatoria del WhatsApp: aparecerá aquí, preparada para cada uno.</p><button class="btn primary" data-open="club-pegar">Pegar una convocatoria</button></section>`;
+  const add = `<button class="btn block cadd" data-open="club-pegar">${ICON.plus || "+"} Pegar otra convocatoria</button>`;
+  return main.map(r => clubRideCard(r)).join("") + (rest.length ? `<details class="cmore"><summary>Otras convocatorias <span class="muted">${rest.length}</span></summary><section class="card list">${rest.map(clubCompact).join("")}</section></details>` : "") + add;
 }
 function clubRutas() {
   if (!CL.routes) { loadRoutes().then(() => tab === "grupeta" && !location.hash && clubSec() === "rutas" && render()); return `<div class="empty">Cargando…</div>`; }
@@ -1521,8 +1522,49 @@ function wireSocios() {
     const ad = el.querySelector("[data-adm]"); if (ad) ad.onclick = () => { m.admin = !m.admin; ad.classList.toggle("on", m.admin); put(); };
   });
 }
+// «Pegar una convocatoria» desde el Club: no pasa por el chat. El coach la lee (talk) y, como viene del Club,
+// se comparte con el club sin preguntar. La conversación queda apuntada para que el coach tenga el contexto.
+function pasteView() {
+  const canPaste = !!navigator.clipboard?.readText;
+  return `<p class="muted" style="margin:2px 4px 12px">Copia la convocatoria del WhatsApp y pégala aquí. El coach la reconoce y la prepara para cada uno.</p>
+  <div class="card cpaste"><textarea id="cpt" rows="9" placeholder="RUTA OFICIAL MTB&#10;Domingo 27 · 8:30 · Mercadona&#10;Canchuela - Artafi - Trassierra…" aria-label="Texto de la convocatoria">${esc(store.get("club-paste-draft", ""))}</textarea>
+  ${canPaste ? `<button class="btn" type="button" id="cpp"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>Pegar lo copiado</button>` : ""}</div>
+  <p class="ferr" id="cperr" role="alert"></p>
+  <button class="btn primary block" id="cpgo" disabled>Añadir al club</button>`;
+}
+function wirePaste() {
+  const ta = $("#cpt"), go = $("#cpgo"), err = $("#cperr");
+  const sync = () => { go.disabled = ta.value.trim().length < 20; store.set("club-paste-draft", ta.value); err.textContent = ""; };
+  ta.oninput = sync; sync();
+  const pp = $("#cpp"); if (pp) pp.onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t.trim()) { ta.value = t.trim(); sync(); } else toast("No hay nada copiado."); } catch { toast("No he podido leer lo copiado. Mantén pulsado en la caja y elige Pegar."); } };
+  go.onclick = async () => {
+    const text = ta.value.trim(); if (text.length < 20) return;
+    go.disabled = true; ta.disabled = true; go.textContent = "Leyendo la convocatoria…"; err.textContent = "";
+    const done = msg => { go.disabled = false; ta.disabled = false; go.textContent = "Añadir al club"; err.textContent = msg; };
+    if (!TALK.loaded) await loadTalk();
+    const res = await callFn("talk", { text: "Convocatoria del club:\n" + text, chat_id: TALK.id });
+    if (!res.ok) return done(res.error === "pausa" ? "El coach está en pausa ahora mismo. Inténtalo más tarde." : limitMsg(res, "mensajes al Coach") || "No se pudo leer. Inténtalo otra vez.");
+    TALK.id = res.chat_id; TALK.messages = res.messages || TALK.messages;
+    const m = [...TALK.messages].reverse().find(x => x.role === "assistant"), c = m?.club;
+    if (!c) return done("No la reconozco como convocatoria: revisa que diga el día (y que no sea pasado).");
+    if (c.estado === "pendiente") {
+      const sh = await callFn("club_share", { chat_id: TALK.id, at: m.at });
+      if (sh.messages) TALK.messages = sh.messages;
+      if (!sh.ok) return done("No se pudo añadir al club. Inténtalo otra vez.");
+    }
+    store.set("club-paste-draft", ""); store.set("club-sec", "conv");
+    await loadClub(true);
+    toast(c.estado === "ya" ? "Ya estaba en el club" : "Añadida al club");
+    sheetBack(); setTimeout(() => { if (!location.hash && tab === "grupeta") render(); }, 60);
+  };
+}
 // Hojas del club. Devuelve true si la ha pintado.
 function clubSheet(h, sc) {
+  if (h === "club-pegar") {
+    $("#st").textContent = "Pegar convocatoria"; $("#back-l").textContent = "Club";
+    if (sc.dataset.id === h) return true;
+    sc.dataset.id = h; sc.innerHTML = pasteView(); wirePaste(); return true;
+  }
   if (h.startsWith("cs-")) {
     const r = (S.club?.rides || []).find(x => x.id === h.slice(3));
     $("#st").textContent = r ? clubDay(r.date) : "Convocatoria"; $("#back-l").textContent = "Club";
@@ -2538,7 +2580,7 @@ function viewOfHash(h) {
   if (h.startsWith("r-")) return "salida"; if (h.startsWith("c-")) return "chat_salida"; if (h.startsWith("m-")) return "miembro_grupeta";
   if (h.startsWith("wo-")) return "entreno"; if (h.startsWith("f-")) return "fuerza"; if (h.startsWith("o-") || h.startsWith("otra-")) return "otra"; if (h.startsWith("b-")) return "bloqueada";
   if (h === "coach") return "chat_coach";
-  if (h.startsWith("cs-")) return "salida_club"; if (h.startsWith("club-ruta-")) return "club_ruta"; if (h === "club-rutas") return "club_rutas"; if (h === "club-socios") return "club_socios";
+  if (h === "club-pegar") return "club_pegar"; if (h.startsWith("cs-")) return "salida_club"; if (h.startsWith("club-ruta-")) return "club_ruta"; if (h === "club-rutas") return "club_rutas"; if (h === "club-socios") return "club_socios";
   return /^[a-z_]{1,30}$/.test(h) ? h : null;
 }
 async function doInvite() {
