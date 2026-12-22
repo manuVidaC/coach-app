@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.20.2";
+const VERSION = "1.20.3";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1397,7 +1397,8 @@ function routeView(r) {
   <p class="muted small" style="margin:8px 4px 0">Se comparte como una convocatoria para el próximo domingo, con la lista de asistentes para apuntarse.</p>`;
 }
 function wireRouteView(r) {
-  $("#sact").innerHTML = `<button class="iconbtn" data-open="club-ruta-edit-${esc(r.id)}" aria-label="Editar ruta">${ICO_EDIT}</button>`;
+  $("#sact").innerHTML = `<button class="iconbtn" id="redit" aria-label="Editar ruta">${ICO_EDIT}</button>`;
+  $("#redit").onclick = () => openSheet("club-ruta-edit-" + r.id);
   if (r.track) drawTrack($("#scontent .rview .cmap"), r.track);
   $("#rcopytxt").onclick = async () => { try { await navigator.clipboard.writeText(routeText(r)); toast("Ruta copiada"); } catch { toast("No se pudo copiar."); } };
 }
