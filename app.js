@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.20.0";
+const VERSION = "1.20.1";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1167,9 +1167,11 @@ function groupView() {
 const clubOn = () => !!S.profile?.flags?.club;
 const SHIELD = (s = 18, c = "currentColor") => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="${c}"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>`;
 ICON.club = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg>';
+const ICO_MTB = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19 9 8l4 6.5 2.5-3.5 6 8z"/></svg>';
+const ICO_ROAD = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 10h7l2.5 7M9 10l2.5 7L16 10l.5-3h2a2 2 0 0 1 0 4h-.8M7.5 8.5h3"/></svg>';
+const ICO_GROUP = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="5.5" cy="7.5" r="2.6"/><circle cx="14.5" cy="7.5" r="2.6"/><path d="M5.5 7.5 8 4h4.5l2 3.5M8 4l2 3.5L12.5 4M7 2h2"/><circle cx="9.5" cy="18" r="2.6"/><circle cx="18.5" cy="18" r="2.6"/><path d="M9.5 18 12 14.5h4.5l2 3.5M12 14.5l2 3.5 2.5-3.5M11 12.5h2"/></svg>';
+const ICO_MAP = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 3 1"/><path d="M9 4l6 2 6-2v6"/><path d="M9 4v14"/><path d="M18 22s-4-3.3-4-6.3a4 4 0 0 1 8 0c0 3-4 6.3-4 6.3z"/><circle cx="18" cy="15.7" r="1.3"/></svg>';
 const PIN = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
-const BIKE_MTB = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5L15 9M8 6h3"/></svg>';
-const BIKE_ROAD = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.5 7.5M9 9l3 7.5L15 9"/><path d="M14 5.5h2.5a1.6 1.6 0 0 1 0 3.2"/></svg>';
 const CL = { busy: false, tips: {}, routes: null, members: null, myRides: null, later: store.get("club-later", []) };
 const thou = n => String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const discTxt = d => d === "mtb" ? "MTB" : d === "road" ? "carretera" : "";
@@ -1227,7 +1229,7 @@ function clubRideCard(r, full) {
   const lines = [r.ruta ? `Ruta: ${rutaHTML(r.ruta)}` : "", ...(r.lineas || []).map(esc)].filter(Boolean);
   const meta = [r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.tiempo ? esc(r.tiempo) : ""].filter(Boolean).join(" · ");
   return `<section class="card cride${r.official ? " off" : ""}">${head}<div class="cr-b">
-    <div class="cr-when"><span class="cr-d">${r.disc === "mtb" ? BIKE_MTB : BIKE_ROAD}<span class="num">${clubDay(r.date, r.hora)}</span></span>${r.lugar ? `<span class="cr-l">${PIN}<span>${esc(r.lugar)}</span></span>` : ""}</div>
+    <div class="cr-when"><span class="cr-d">${ICO_GROUP}<span class="num">${clubDay(r.date, r.hora)}</span></span>${r.lugar ? `<span class="cr-l">${PIN}<span>${esc(r.lugar)}</span></span>` : ""}</div>
     ${lines.length ? `<ul class="cr-ul">${lines.map(l => `<li>${l}</li>`).join("")}</ul>` : ""}
     ${meta ? `<p class="muted small">${meta}</p>` : ""}
     ${r.route?.track ? `<button class="link inline cr-map" data-cmap="${esc(r.id)}" aria-expanded="false">Ver ruta en el mapa</button><div class="cmap" hidden></div>` : ""}
@@ -1244,7 +1246,7 @@ function clubRideAdmin(r) {
 }
 function clubCompact(r) {
   const meta = [discTxt(r.disc) === "MTB" ? "MTB" : discTxt(r.disc) ? "Carretera" : "", r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.official ? "oficial" : r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""].filter(Boolean).join(" · ");
-  return `<button class="mrow ccomp" data-open="cs-${esc(r.id)}"><span class="ico">${r.official ? SHIELD(20, "var(--pine)") : r.disc === "mtb" ? BIKE_MTB : BIKE_ROAD}</span><span class="mtxt"><span class="t">${clubDay(r.date, r.hora)}${r.voy ? ` <span class="youtag">Vas</span>` : ""}</span><span class="m">${r.lugar ? esc(r.lugar) + " · " : ""}${rutaHTML(r.ruta || "")}</span><span class="m">${meta}</span></span><span class="chev">›</span></button>`;
+  return `<button class="mrow ccomp" data-open="cs-${esc(r.id)}"><span class="ico">${r.official ? SHIELD(20, "var(--pine)") : r.disc === "mtb" ? ICO_MTB : ICO_ROAD}</span><span class="mtxt"><span class="t">${clubDay(r.date, r.hora)}${r.voy ? ` <span class="youtag">Vas</span>` : ""}</span><span class="m">${r.lugar ? esc(r.lugar) + " · " : ""}${rutaHTML(r.ruta || "")}</span><span class="m">${meta}</span></span><span class="chev">›</span></button>`;
 }
 function memberBadge(id) {
   const m = S.club?.members?.[id];
@@ -1253,7 +1255,7 @@ function memberBadge(id) {
 function clubMemberRow(m) {
   const cm = S.club?.members?.[m.id], role = cm?.role;
   const sub = role === "socio" ? `${cm.since_year ? "Socio desde " + cm.since_year : "Socio"} · ${lastRide(m)}` : role === "amigo" ? `Amigo del club · ${lastRide(m)}` : lastRide(m);
-  return `<button class="mrow${m.me ? " me" : ""}" data-member="${esc(m.id)}"><span class="cav ${role || ""}">${avatarHTML(m.name, m.avatar, 44)}${role === "socio" ? `<span class="cbadge">${SHIELD(14, "var(--pine)")}</span>` : ""}</span><div class="mtxt"><p class="t">${esc(m.name)}${m.me ? ` <span class="youtag">Tú</span>` : ""}${m.me && S.club?.me?.admin ? ` <span class="ctag">Admin</span>` : ""}</p><p class="m">${sub}</p></div><span class="chev">›</span></button>`;
+  return `<button class="mrow cmem${m.me ? " me" : ""}" data-member="${esc(m.id)}"><span class="cav ${role || ""}">${avatarHTML(m.name, m.avatar, 44)}${role === "socio" ? `<span class="cbadge">${SHIELD(14, "var(--pine)")}</span>` : ""}</span><div class="mtxt"><p class="t">${esc(m.name)}${m.me ? ` <span class="youtag">Tú</span>` : ""}${m.me && S.club?.me?.admin ? ` <span class="ctag">Admin</span>` : ""}</p><p class="m">${sub}</p></div><span class="chev">›</span></button>`;
 }
 function clubView() {
   const c = S.community, k = S.club;
@@ -1268,8 +1270,8 @@ function clubView() {
   const all = c ? [...c.members].sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0) || String(b.salidas?.[0]?.date || "").localeCompare(String(a.salidas?.[0]?.date || ""))) : [];
   const toConfirm = c ? c.members.filter(m => !k?.members?.[m.id]?.role).length : 0;
   const admin = k?.me?.admin ? `<h2 class="sect">Gestión del club <span class="ctag">Solo admin</span></h2><section class="card list">
-    <button class="mrow" data-open="club-rutas"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6c4 0 4 6 8 6s4-6 8-6M4 18c4 0 4-6 8-6"/><circle cx="20" cy="18" r="2"/></svg></span><span class="mtxt"><span class="t">Rutas del club</span><span class="m">${k.routes_n.mtb} MTB · ${k.routes_n.road} carretera</span></span><span class="chev">›</span></button>
-    <button class="mrow" data-open="club-socios"><span class="ico">${SHIELD(20, "var(--pine)")}</span><span class="mtxt"><span class="t">Socios</span><span class="m">${toConfirm ? `${toConfirm} por confirmar` : "Todos confirmados"}</span></span><span class="chev">›</span></button></section>` : "";
+    <button class="mrow" data-open="club-rutas"><span class="ico cico">${ICO_MAP}</span><span class="mtxt"><span class="t">Rutas del club</span><span class="m">${k.routes_n.mtb} MTB · ${k.routes_n.road} carretera</span></span><span class="chev">›</span></button>
+    <button class="mrow" data-open="club-socios"><span class="ico cico">${SHIELD(20, "var(--pine)")}</span><span class="mtxt"><span class="t">Socios</span><span class="m">${toConfirm ? `${toConfirm} por confirmar` : "Todos confirmados"}</span></span><span class="chev">›</span></button></section>` : "";
   return `<header><p class="eyebrow">Club</p><h1>Tikismikis</h1></header>
   ${rides}
   <h2 class="sect">Miembros</h2>
@@ -1353,17 +1355,48 @@ async function loadRoutes(force) {
   if (CL.routes && !force) return CL.routes;
   const res = await callFn("club_routes"); if (res.ok) CL.routes = res.routes; return CL.routes;
 }
+// Miniatura del track para la lista de rutas (sin mapa de fondo, como en la maqueta).
+function trackThumb(poly, size = 64) {
+  const pts = decodePoly(poly || ""); if (pts.length < 2) return "";
+  const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), k = Math.cos(37.9 * Math.PI / 180);
+  const x0 = Math.min(...lo), x1 = Math.max(...lo), y0 = Math.min(...la), y1 = Math.max(...la);
+  const sc = (size - 12) / Math.max((x1 - x0) * k, y1 - y0, 1e-6), ox = (size - (x1 - x0) * k * sc) / 2, oy = (size - (y1 - y0) * sc) / 2;
+  const step = Math.max(1, Math.floor(pts.length / 120));
+  const d = pts.filter((_, i) => i % step === 0).map((p, i) => `${i ? "L" : "M"}${(ox + (p[1] - x0) * k * sc).toFixed(1)} ${(oy + (y1 - p[0]) * sc).toFixed(1)}`).join("");
+  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><path d="${d}" fill="none" stroke="var(--pine)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+const routeMeta = r => [r.km ? dec(r.km, r.km % 1 ? 1 : 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.tiempo || ""].filter(Boolean).join(" · ");
 function routesView(disc) {
-  const rs = (CL.routes || []).filter(r => r.disc === disc);
-  return `<div class="ctabs" role="tablist"><button role="tab" class="${disc === "mtb" ? "on" : ""}" data-rtab="mtb" aria-selected="${disc === "mtb"}">${BIKE_MTB}MTB</button><button role="tab" class="${disc === "road" ? "on" : ""}" data-rtab="road" aria-selected="${disc === "road"}">${BIKE_ROAD}Road</button></div>
-  <p class="muted small" style="margin:2px 4px 10px">Las rutas oficiales que el club repite. El coach las reconoce en las convocatorias por sus zonas de paso.</p>
-  ${rs.length ? `<section class="card list">${rs.map(r => `<button class="mrow" data-open="club-ruta-${esc(r.id)}"><span class="mtxt"><span class="t cr-name">${rutaHTML(r.ruta)}</span><span class="m">${[r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.tiempo || "", r.track ? "con track" : "sin track"].filter(Boolean).join(" · ")}</span></span><span class="chev">›</span></button>`).join("")}</section>` : `<div class="empty">No hay rutas de ${disc === "mtb" ? "MTB" : "carretera"}.</div>`}
+  const all = CL.routes || [], rs = all.filter(r => r.disc === disc), n = d => all.filter(r => r.disc === d).length;
+  return `<div class="ctabs" role="tablist" aria-label="Tipo de ruta"><button role="tab" class="${disc === "mtb" ? "on" : ""}" data-rtab="mtb" aria-selected="${disc === "mtb"}">${ICO_MTB}MTB · ${n("mtb")}</button><button role="tab" class="${disc === "road" ? "on" : ""}" data-rtab="road" aria-selected="${disc === "road"}">${ICO_ROAD}Road · ${n("road")}</button></div>
+  ${rs.length ? `<div class="rlist">${rs.map(r => `<button class="card rrow" data-open="club-ruta-${esc(r.id)}"><span class="rthumb">${r.track ? trackThumb(r.track) : `<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6c4 0 4 6 8 6s4-6 8-6M4 18c4 0 4-6 8-6"/></svg>`}</span><span class="rtxt"><span class="t cr-name">${rutaHTML(r.ruta)}</span><span class="m">${routeMeta(r) || "Sin datos"}</span>${r.track ? "" : `<span class="notrack">Sin track</span>`}</span><span class="chev">›</span></button>`).join("")}</div>` : `<div class="empty">No hay rutas de ${disc === "mtb" ? "MTB" : "carretera"}.</div>`}
   <button class="btn primary block" data-open="club-ruta-new-${disc}" style="margin-top:12px">Nueva ruta</button>`;
+}
+// Texto para compartir, como en las convocatorias: zonas con « - » y el tramo clave entre asteriscos (WhatsApp lo pone en negrita).
+function routeText(r) {
+  return [`Ruta ${r.disc === "mtb" ? "MTB" : "carretera"} · Tikismikis`, r.ruta, routeMeta(r), r.notas ? "Notas: " + r.notas : "", r.alternativa ? "Alternativa: " + r.alternativa : ""].filter(Boolean).join("\n");
+}
+function routeView(r) {
+  return `<section class="card rview">
+    <span class="rdisc">${r.disc === "mtb" ? ICO_MTB : ICO_ROAD}${r.disc === "mtb" ? "MTB" : "Carretera"}</span>
+    <p class="rzonas">${rutaHTML(r.ruta)}</p>
+    ${routeMeta(r) ? `<p class="muted">${routeMeta(r)}</p>` : ""}
+    ${r.track ? `<div class="cmap"><div class="segm"></div></div>` : `<span class="notrack">Sin track</span>`}
+    ${r.notas ? `<div class="rfield"><p class="eyebrow">Notas</p><p>${esc(r.notas)}</p></div>` : ""}
+    ${r.alternativa ? `<div class="rfield"><p class="eyebrow">Alternativa</p><p>${esc(r.alternativa)}</p></div>` : ""}
+  </section>
+  <a class="btn primary block rwa" href="https://wa.me/?text=${encodeURIComponent(routeText(r))}" target="_blank" rel="noopener"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>Compartir por WhatsApp</a>
+  <div class="cr-btns" style="margin-top:8px"><button class="btn" id="rcopytxt">Copiar texto</button><button class="btn" data-open="club-ruta-edit-${esc(r.id)}">Editar</button></div>`;
+}
+function wireRouteView(r) {
+  if (r.track) drawTrack($("#scontent .rview .cmap"), r.track);
+  $("#rcopytxt").onclick = async () => { try { await navigator.clipboard.writeText(routeText(r)); toast("Ruta copiada"); } catch { toast("No se pudo copiar."); } };
 }
 function routeForm(r, disc) {
   const v = k => esc(r?.[k] ?? "");
+  const d = r?.disc || disc;
   return `<form class="card rform" id="rform" autocomplete="off">
-    <div class="seg2" role="radiogroup" aria-label="Disciplina"><button type="button" class="${(r?.disc || disc) === "mtb" ? "on" : ""}" data-rdisc="mtb">${BIKE_MTB}MTB</button><button type="button" class="${(r?.disc || disc) === "road" ? "on" : ""}" data-rdisc="road">${BIKE_ROAD}Road</button></div>
+    <fieldset class="rdiscs"><legend>Disciplina</legend>${[["mtb", "MTB", ICO_MTB], ["road", "Carretera", ICO_ROAD]].map(([k, l, ic]) => `<label class="rchip"><input type="radio" name="disc" value="${k}" ${d === k ? "checked" : ""}>${ic}${l}</label>`).join("")}</fieldset>
     <label>Zonas de paso<textarea name="ruta" rows="3" required placeholder="Córdoba - Guadalmellato - *Adamuz* - Pedro Abad - Córdoba">${v("ruta")}</textarea><span class="muted small">Separadas por « - », como en las convocatorias. El tramo clave, entre asteriscos.</span></label>
     <div class="rgrid"><label>Km<input name="km" inputmode="decimal" value="${v("km")}"></label><label>Desnivel (m)<input name="elev_m" inputmode="numeric" value="${v("elev_m")}"></label><label>Tiempo<input name="tiempo" placeholder="3 h" value="${v("tiempo")}"></label></div>
     <label>Notas<textarea name="notas" rows="2" placeholder="Avituallamiento, firme, dónde se reagrupa…">${v("notas")}</textarea></label>
@@ -1378,11 +1411,9 @@ function routeForm(r, disc) {
 }
 function wireRouteForm(r, disc) {
   const f = $("#rform"); if (!f) return;
-  let d = r?.disc || disc;
-  f.querySelectorAll("[data-rdisc]").forEach(b => (b.onclick = () => { d = b.dataset.rdisc; f.querySelectorAll("[data-rdisc]").forEach(x => x.classList.toggle("on", x === b)); }));
   if (r?.track) drawTrack(f.querySelector(".rtrack .cmap"), r.track);
   const save = async force => {
-    const body = Object.fromEntries(new FormData(f)); body.disc = d; body.id = r?.id; body.force = !!force;
+    const body = Object.fromEntries(new FormData(f)); body.id = r?.id; body.force = !!force;
     if (!String(body.ruta || "").trim()) { $("#rerr").textContent = "Escribe las zonas de paso."; return; }
     $("#rsave").disabled = true;
     const res = await callFn("club_route_save", body);
@@ -1390,7 +1421,7 @@ function wireRouteForm(r, disc) {
     if (res.error === "parecida") { if (confirm(`Se parece a «${res.parecida.replace(/\*/g, "")}». ¿Guardarla igualmente como otra ruta?`)) return save(true); return; }
     if (!res.ok) { $("#rerr").textContent = "No se pudo guardar. Inténtalo otra vez."; return; }
     await loadRoutes(true); toast("Ruta guardada");
-    if (!r) history.replaceState({ s: "club-ruta-" + res.id, app: 1 }, "", "#club-ruta-" + res.id);
+    history.replaceState({ s: "club-ruta-" + (r?.id || res.id), app: 1 }, "", "#club-ruta-" + (r?.id || res.id));
     renderSheet();
   };
   f.onsubmit = e => { e.preventDefault(); save(false); };
@@ -1447,14 +1478,17 @@ function clubSheet(h, sc) {
     return true;
   }
   if (h.startsWith("club-ruta-")) {
-    const id = h.slice(10), isNew = id.startsWith("new-"), disc = isNew ? id.slice(4) : null;
-    $("#back-l").textContent = "Rutas";
+    const id = h.slice(10), isNew = id.startsWith("new-"), isEdit = id.startsWith("edit-"), rid = isEdit ? id.slice(5) : id, disc = isNew ? id.slice(4) : null;
+    $("#back-l").textContent = isEdit ? "Ruta" : "Rutas";
     if (!CL.routes) { sc.innerHTML = `<div class="empty">Cargando…</div>`; loadRoutes().then(() => location.hash === "#" + h && renderSheet()); return true; }
-    const r = isNew ? null : CL.routes.find(x => x.id === id);
-    $("#st").textContent = isNew ? "Nueva ruta" : "Ruta";
+    const r = isNew ? null : CL.routes.find(x => x.id === rid);
+    $("#st").textContent = isNew ? "Nueva ruta" : isEdit ? "Editar ruta" : "Ruta del club";
     if (!isNew && !r) { sc.innerHTML = `<div class="empty">Esta ruta ya no está.</div>`; return true; }
     if (sc.dataset.id === h && document.activeElement?.closest?.("#rform")) return true;
-    sc.dataset.id = h; sc.innerHTML = routeForm(r, disc || "mtb"); wireRouteForm(r, disc || "mtb"); return true;
+    sc.dataset.id = h;
+    if (isNew || isEdit) { sc.innerHTML = routeForm(r, disc || "mtb"); wireRouteForm(r, disc || "mtb"); }
+    else { sc.innerHTML = routeView(r); wireRouteView(r); }
+    return true;
   }
   if (h === "club-socios") {
     $("#st").textContent = "Socios"; $("#back-l").textContent = "Club";
