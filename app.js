@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.20.4";
+const VERSION = "1.20.5";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1235,7 +1235,7 @@ function clubRideCard(r, full) {
     ${meta ? `<p class="muted small">${meta}</p>` : ""}
     ${r.route?.track ? `<button class="link inline cr-map" data-cmap="${esc(r.id)}" aria-expanded="false">Ver ruta en el mapa</button><div class="cmap" hidden></div>` : ""}
     ${tipHTML(r)}
-    <div class="cr-btns"><button class="btn ${r.voy ? "" : "primary"}" data-cvoy="${esc(r.id)}" aria-pressed="${r.voy}">${r.voy ? TCK + "Voy" : "Voy"}</button><button class="btn" data-ctalk="${esc(r.id)}">Hablar con el coach</button></div>
+    <div class="cr-btns"><button class="btn ${r.voy ? "" : "primary"}" data-cvoy="${esc(r.id)}" aria-pressed="${r.voy}">${r.voy ? TCK + "Apuntado" : "Me apunto"}</button><button class="btn" data-ctalk="${esc(r.id)}">Hablar con el coach</button></div>
     ${full ? clubRideAdmin(r) : ""}
   </div></section>`;
 }
@@ -1247,7 +1247,7 @@ function clubRideAdmin(r) {
 }
 function clubCompact(r) {
   const meta = [discTxt(r.disc) === "MTB" ? "MTB" : discTxt(r.disc) ? "Carretera" : "", r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.official ? "oficial" : r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""].filter(Boolean).join(" · ");
-  return `<button class="mrow ccomp" data-open="cs-${esc(r.id)}"><span class="ico">${r.official ? SHIELD(20, "var(--pine)") : r.disc === "mtb" ? ICO_MTB : ICO_ROAD}</span><span class="mtxt"><span class="t">${clubDay(r.date, r.hora)}${r.voy ? ` <span class="youtag">Vas</span>` : ""}</span><span class="m">${r.lugar ? esc(r.lugar) + " · " : ""}${rutaHTML(r.ruta || "")}</span><span class="m">${meta}</span></span><span class="chev">›</span></button>`;
+  return `<button class="mrow ccomp" data-open="cs-${esc(r.id)}"><span class="ico">${r.official ? SHIELD(20, "var(--pine)") : r.disc === "mtb" ? ICO_MTB : ICO_ROAD}</span><span class="mtxt"><span class="t">${clubDay(r.date, r.hora)}${r.voy ? ` <span class="youtag">Apuntado</span>` : ""}</span><span class="m">${r.lugar ? esc(r.lugar) + " · " : ""}${rutaHTML(r.ruta || "")}</span><span class="m">${meta}</span></span><span class="chev">›</span></button>`;
 }
 function memberBadge(id) {
   const m = S.club?.members?.[id];
@@ -1348,7 +1348,7 @@ function talkClub(m) {
   if (c.estado === "privada") return `<p class="tst cclub-p">Solo para ti · no se comparte</p>`;
   const r = (S.club?.rides || []).find(x => x.id === c.ride_id);
   const voy = r?.voy, later = CL.later.includes(c.ride_id);
-  return `<section class="tprop cclub off"><p class="tst aplicada">${TCK}${c.estado === "ya" ? "Ya estaba en Club" : "Compartida en Club"}</p>${voy ? `<p class="tst aplicada">${TCK}Vas · en tu plan</p>` : later || !c.ride_id ? "" : `<p class="tnote">¿Vas? Si dices que sí, la apunto en tu plan ese día.</p><div class="tbtns"><button class="btn primary" data-cvoy2="${esc(c.ride_id)}">Voy</button><button class="btn" data-clater="${esc(c.ride_id)}">Aún no lo sé</button></div>`}</section>`;
+  return `<section class="tprop cclub off"><p class="tst aplicada">${TCK}${c.estado === "ya" ? "Ya estaba en Club" : "Compartida en Club"}</p>${voy ? `<p class="tst aplicada">${TCK}Apuntado · en tu plan</p>` : later || !c.ride_id ? "" : `<p class="tnote">¿Te apuntas? Si dices que sí, la pongo en tu plan ese día.</p><div class="tbtns"><button class="btn primary" data-cvoy2="${esc(c.ride_id)}">Me apunto</button><button class="btn" data-clater="${esc(c.ride_id)}">Aún no lo sé</button></div>`}</section>`;
 }
 
 /* ---------- Gestión del club: rutas y socios (solo administradores) ---------- */
