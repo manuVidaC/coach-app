@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.21.1";
+const VERSION = "1.21.2";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1643,7 +1643,7 @@ function onContentClick(e) {
   if (e.target.closest("#push-on")) enablePush();
   const cn = e.target.closest("[data-connect]"); if (cn) startConnect(cn);
 }
-function go(t) { tab = t; store.set("coach-tab", t); render(); $("#scroll").scrollTop = 0; }
+function go(t) { if (t === "grupeta" && clubOn() && tab !== "grupeta") store.set("club-new-off2", 1); tab = t; store.set("coach-tab", t); render(); $("#scroll").scrollTop = 0; }
 function openSheet(id) { if (location.hash !== "#" + id) history.pushState({ s: id, app: 1 }, "", "#" + id); renderSheet(); }
 // Cerrar la ficha: atrás si la abrimos nosotros; si la app arrancó en ella (desde un aviso), no hay página anterior y se vuelve a la pestaña.
 function sheetBack() { if (history.state?.app) { ownBack = true; history.back(); } else { history.replaceState(null, "", location.pathname); renderSheet(); } }
@@ -1742,11 +1742,10 @@ function render() {
   $("#tt").textContent = { semana: "Coach", salidas: "Salidas", grupeta: clubOn() ? "Club" : "Grupeta", plan: "Plan" }[tab];
   if (tab === "grupeta" && clubOn()) $("#tt").innerHTML = `<span class="ttclub">${SHIELD(18, "var(--pine)")}Tikismikis</span>`;
   { const gt = document.querySelector('.tab[data-tab="grupeta"]'); if (gt && clubOn() && !gt.dataset.club) { gt.dataset.club = 1; gt.innerHTML = `${ICON.club}<span>Club</span>`; }
-    // Etiqueta «Nuevo» en la pestaña Club hasta que se abre por primera vez (como mucho 14 días).
+    // Etiqueta «Nuevo» en la pestaña Club hasta que se toca la pestaña (no cuenta abrir la app ya en Club; como mucho 14 días).
     if (gt && clubOn()) {
       let since = +store.get("club-new-since", 0); if (!since) { since = Date.now(); store.set("club-new-since", since); }
-      if (tab === "grupeta") store.set("club-new-off", 1);
-      const show = !store.get("club-new-off", 0) && Date.now() - since < 14 * 864e5;
+      const show = !store.get("club-new-off2", 0) && Date.now() - since < 14 * 864e5;
       let nb = gt.querySelector(".tnew"); if (show && !nb) gt.insertAdjacentHTML("beforeend", `<span class="tnew">Nuevo</span>`); else if (!show && nb) nb.remove();
       gt.setAttribute("aria-label", show ? "Club, nuevo" : "Club");
     } }
