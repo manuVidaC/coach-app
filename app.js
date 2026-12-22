@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.20.3";
+const VERSION = "1.20.4";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1460,8 +1460,8 @@ function sociosView() {
   const ms = CL.members || [];
   const row = m => `<div class="soc" data-soc="${esc(m.id)}">${avatarHTML(m.name, m.avatar, 40)}<div class="mtxt"><p class="t">${esc(m.name)}</p>
     <div class="seg3" role="radiogroup" aria-label="Pertenencia de ${esc(m.name)}">${[["socio", "Socio"], ["amigo", "Amigo"], ["", "Pendiente"]].map(([k, l]) => `<button type="button" class="${(m.role || "") === k ? "on" : ""}" data-role="${k}" aria-pressed="${(m.role || "") === k}">${l}</button>`).join("")}</div>
-    <label class="soc-adm"><span>Admin</span><button type="button" class="switch ${m.admin ? "on" : ""}" data-adm aria-label="Administrador del club" ${m.id === S.profile?.id ? "disabled" : ""}></button></label></div></div>`;
-  return `<p class="muted small" style="margin:2px 4px 10px">Solo la junta sabe quién es socio. Los socios llevan el escudo; los amigos del club, un aro discontinuo. Los administradores gestionan rutas y socios.</p>
+    ${m.super ? `<p class="soc-adm"><span class="ctag">Superadmin</span></p>` : S.club?.me?.super ? `<label class="soc-adm"><span>Admin</span><button type="button" class="switch ${m.admin ? "on" : ""}" data-adm aria-label="Administrador del club"></button></label>` : m.admin ? `<p class="soc-adm"><span class="ctag">Admin</span></p>` : ""}</div></div>`;
+  return `<p class="muted small" style="margin:2px 4px 10px">Solo la junta sabe quién es socio. Los socios llevan el escudo; los amigos del club, un aro discontinuo. Los administradores gestionan rutas y socios; solo el superadministrador nombra administradores.</p>
   <section class="card list">${ms.map(row).join("")}</section>`;
 }
 function wireSocios() {
@@ -1469,7 +1469,7 @@ function wireSocios() {
     const m = CL.members.find(x => x.id === el.dataset.soc);
     const put = async () => { const res = await callFn("club_member_set", { user_id: m.id, role: m.role, admin: m.admin, since_year: m.since_year }); if (!res.ok) toast("No se pudo guardar."); else { S.clubAt = 0; } };
     el.querySelectorAll("[data-role]").forEach(b => (b.onclick = () => { m.role = b.dataset.role || null; el.querySelectorAll("[data-role]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }); put(); }));
-    const ad = el.querySelector("[data-adm]"); ad.onclick = () => { m.admin = !m.admin; ad.classList.toggle("on", m.admin); put(); };
+    const ad = el.querySelector("[data-adm]"); if (ad) ad.onclick = () => { m.admin = !m.admin; ad.classList.toggle("on", m.admin); put(); };
   });
 }
 // Hojas del club. Devuelve true si la ha pintado.
