@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.20.1";
+const VERSION = "1.20.2";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1171,6 +1171,7 @@ const ICO_MTB = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 
 const ICO_ROAD = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 10h7l2.5 7M9 10l2.5 7L16 10l.5-3h2a2 2 0 0 1 0 4h-.8M7.5 8.5h3"/></svg>';
 const ICO_GROUP = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="5.5" cy="7.5" r="2.6"/><circle cx="14.5" cy="7.5" r="2.6"/><path d="M5.5 7.5 8 4h4.5l2 3.5M8 4l2 3.5L12.5 4M7 2h2"/><circle cx="9.5" cy="18" r="2.6"/><circle cx="18.5" cy="18" r="2.6"/><path d="M9.5 18 12 14.5h4.5l2 3.5M12 14.5l2 3.5 2.5-3.5M11 12.5h2"/></svg>';
 const ICO_MAP = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 3 1"/><path d="M9 4l6 2 6-2v6"/><path d="M9 4v14"/><path d="M18 22s-4-3.3-4-6.3a4 4 0 0 1 8 0c0 3-4 6.3-4 6.3z"/><circle cx="18" cy="15.7" r="1.3"/></svg>';
+const ICO_EDIT = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 const PIN = '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const CL = { busy: false, tips: {}, routes: null, members: null, myRides: null, later: store.get("club-later", []) };
 const thou = n => String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -1255,7 +1256,7 @@ function memberBadge(id) {
 function clubMemberRow(m) {
   const cm = S.club?.members?.[m.id], role = cm?.role;
   const sub = role === "socio" ? `${cm.since_year ? "Socio desde " + cm.since_year : "Socio"} · ${lastRide(m)}` : role === "amigo" ? `Amigo del club · ${lastRide(m)}` : lastRide(m);
-  return `<button class="mrow cmem${m.me ? " me" : ""}" data-member="${esc(m.id)}"><span class="cav ${role || ""}">${avatarHTML(m.name, m.avatar, 44)}${role === "socio" ? `<span class="cbadge">${SHIELD(14, "var(--pine)")}</span>` : ""}</span><div class="mtxt"><p class="t">${esc(m.name)}${m.me ? ` <span class="youtag">Tú</span>` : ""}${m.me && S.club?.me?.admin ? ` <span class="ctag">Admin</span>` : ""}</p><p class="m">${sub}</p></div><span class="chev">›</span></button>`;
+  return `<button class="mrow cmem${m.me ? " me" : ""}" data-member="${esc(m.id)}"><span class="cmav ${role || ""}">${avatarHTML(m.name, m.avatar, 44)}${role === "socio" ? `<span class="cbadge">${SHIELD(14, "var(--pine)")}</span>` : ""}</span><div class="mtxt"><p class="t">${esc(m.name)}${m.me ? ` <span class="youtag">Tú</span>` : ""}${m.me && S.club?.me?.admin ? ` <span class="ctag">Admin</span>` : ""}</p><p class="m">${sub}</p></div><span class="chev">›</span></button>`;
 }
 function clubView() {
   const c = S.community, k = S.club;
@@ -1373,22 +1374,30 @@ function routesView(disc) {
   <button class="btn primary block" data-open="club-ruta-new-${disc}" style="margin-top:12px">Nueva ruta</button>`;
 }
 // Texto para compartir, como en las convocatorias: zonas con « - » y el tramo clave entre asteriscos (WhatsApp lo pone en negrita).
+function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return d; }
 function routeText(r) {
-  return [`Ruta ${r.disc === "mtb" ? "MTB" : "carretera"} · Tikismikis`, r.ruta, routeMeta(r), r.notas ? "Notas: " + r.notas : "", r.alternativa ? "Alternativa: " + r.alternativa : ""].filter(Boolean).join("\n");
+  const d = nextSunday();
+  const head = `*Ruta oficial ${r.disc === "mtb" ? "MTB" : "carretera"}*`;
+  const when = `Domingo ${d.getDate()}${r.hora ? " · " + r.hora : ""}`;
+  return [head, when, r.salida ? "Salida: " + r.salida : "", "", "Ruta: " + r.ruta, routeMeta(r), r.notas || "", r.alternativa ? "Alternativa: " + r.alternativa : "", "", "Asistentes:", "1.", "2.", "3."]
+    .filter((x, i, a) => x !== "" || (a[i - 1] !== "" && i > 0)).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 function routeView(r) {
   return `<section class="card rview">
     <span class="rdisc">${r.disc === "mtb" ? ICO_MTB : ICO_ROAD}${r.disc === "mtb" ? "MTB" : "Carretera"}</span>
     <p class="rzonas">${rutaHTML(r.ruta)}</p>
+    ${r.salida || r.hora ? `<p class="rwhere">${PIN}<span>${[r.salida ? esc(r.salida) : "", r.hora ? esc(r.hora) : ""].filter(Boolean).join(" · ")}</span></p>` : ""}
     ${routeMeta(r) ? `<p class="muted">${routeMeta(r)}</p>` : ""}
     ${r.track ? `<div class="cmap"><div class="segm"></div></div>` : `<span class="notrack">Sin track</span>`}
     ${r.notas ? `<div class="rfield"><p class="eyebrow">Notas</p><p>${esc(r.notas)}</p></div>` : ""}
     ${r.alternativa ? `<div class="rfield"><p class="eyebrow">Alternativa</p><p>${esc(r.alternativa)}</p></div>` : ""}
   </section>
   <a class="btn primary block rwa" href="https://wa.me/?text=${encodeURIComponent(routeText(r))}" target="_blank" rel="noopener"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>Compartir por WhatsApp</a>
-  <div class="cr-btns" style="margin-top:8px"><button class="btn" id="rcopytxt">Copiar texto</button><button class="btn" data-open="club-ruta-edit-${esc(r.id)}">Editar</button></div>`;
+  <button class="btn block" id="rcopytxt" style="margin-top:8px">Copiar texto</button>
+  <p class="muted small" style="margin:8px 4px 0">Se comparte como una convocatoria para el próximo domingo, con la lista de asistentes para apuntarse.</p>`;
 }
 function wireRouteView(r) {
+  $("#sact").innerHTML = `<button class="iconbtn" data-open="club-ruta-edit-${esc(r.id)}" aria-label="Editar ruta">${ICO_EDIT}</button>`;
   if (r.track) drawTrack($("#scontent .rview .cmap"), r.track);
   $("#rcopytxt").onclick = async () => { try { await navigator.clipboard.writeText(routeText(r)); toast("Ruta copiada"); } catch { toast("No se pudo copiar."); } };
 }
@@ -1398,6 +1407,7 @@ function routeForm(r, disc) {
   return `<form class="card rform" id="rform" autocomplete="off">
     <fieldset class="rdiscs"><legend>Disciplina</legend>${[["mtb", "MTB", ICO_MTB], ["road", "Carretera", ICO_ROAD]].map(([k, l, ic]) => `<label class="rchip"><input type="radio" name="disc" value="${k}" ${d === k ? "checked" : ""}>${ic}${l}</label>`).join("")}</fieldset>
     <label>Zonas de paso<textarea name="ruta" rows="3" required placeholder="Córdoba - Guadalmellato - *Adamuz* - Pedro Abad - Córdoba">${v("ruta")}</textarea><span class="muted small">Separadas por « - », como en las convocatorias. El tramo clave, entre asteriscos.</span></label>
+    <div class="rgrid2"><label>Punto de encuentro<input name="salida" placeholder="Mercadona" value="${v("salida")}"></label><label>Hora<input name="hora" placeholder="8:30" inputmode="numeric" value="${v("hora")}"></label></div>
     <div class="rgrid"><label>Km<input name="km" inputmode="decimal" value="${v("km")}"></label><label>Desnivel (m)<input name="elev_m" inputmode="numeric" value="${v("elev_m")}"></label><label>Tiempo<input name="tiempo" placeholder="3 h" value="${v("tiempo")}"></label></div>
     <label>Notas<textarea name="notas" rows="2" placeholder="Avituallamiento, firme, dónde se reagrupa…">${v("notas")}</textarea></label>
     <label>Alternativa<textarea name="alternativa" rows="2" placeholder="Si llueve o hay montería…">${v("alternativa")}</textarea></label>

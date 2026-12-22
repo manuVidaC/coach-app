@@ -769,15 +769,16 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .ccomp .m b{color:var(--pine)}
 .cempty{align-items:center;text-align:center;gap:8px}
 .mrow.cmem{gap:16px;padding-top:12px;padding-bottom:12px}
-.cav{position:relative;flex:none;display:block;width:44px;height:44px}
-.cav>.avatar{width:44px!important;height:44px!important;box-sizing:border-box;isolation:isolate}
-/* Con foto, sin fondo verde detrás: en iPhone asomaba como un arco junto a la foto. */
-.cav>.avatar:has(img){background:none}
-.cav>.avatar img{border-radius:50%}
-.cav.socio>.avatar{border:2px solid var(--pine)}
-.cav.amigo>.avatar{border:2px dashed var(--faint);background:var(--line);color:var(--fg)}
-/* El escudo va por encima de la foto (la foto lleva z-index 1). */
-.cbadge{position:absolute;right:-4px;bottom:-4px;z-index:2;width:20px;height:20px;border-radius:50%;background:var(--card);display:grid;place-items:center;line-height:0;box-shadow:0 0 0 1px var(--line)}
+/* El avatar ocupa exactamente la caja; el aro va encima, en una capa aparte, para que no se descentre en iPhone. */
+.cmav{position:relative;flex:none;display:block;width:44px;height:44px}
+.cmav>.avatar{position:absolute!important;inset:0;margin:0;width:44px!important;height:44px!important;border:0;isolation:isolate}
+.cmav>.avatar:has(img){background:none}
+.cmav>.avatar img{border-radius:50%}
+.cmav.socio::before,.cmav.amigo::before{content:"";position:absolute;inset:0;border-radius:50%;z-index:2;pointer-events:none}
+.cmav.socio::before{border:2px solid var(--pine)}
+.cmav.amigo::before{border:2px dashed var(--faint)}
+.cmav.amigo>.avatar:not(:has(img)){background:var(--line);color:var(--fg)}
+.cbadge{position:absolute;right:-4px;bottom:-4px;z-index:3;width:20px;height:20px;border-radius:50%;background:var(--card);display:grid;place-items:center;line-height:0;box-shadow:0 0 0 1px var(--line)}
 .cbadge svg{display:block}
 .cico{background:var(--pine-soft)!important;color:var(--pine)}
 .rlist{display:flex;flex-direction:column;gap:10px}
@@ -822,3 +823,6 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .mrow span.mtxt>span{display:block}
 .cr-when{flex-wrap:wrap;row-gap:4px}
 .cr-l{flex:1 1 140px;justify-content:flex-end}
+
+.rwhere{display:flex;align-items:center;gap:6px;margin:0;color:var(--muted)}
+.rgrid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
