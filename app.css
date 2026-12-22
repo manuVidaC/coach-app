@@ -860,3 +860,4 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .cpos{flex:none;min-width:38px;text-align:center;padding:3px 8px;border-radius:99px;background:var(--sun-soft);color:var(--sun);font-weight:700;font-size:14px}
 .cpos.p1{background:var(--pine-soft);color:var(--pine)}
 @media (prefers-reduced-motion:reduce){.cmore>summary::after{transition:none}}
+.tab .tnew{position:absolute;top:2px;left:calc(50% + 6px);padding:1px 6px;border-radius:99px;background:var(--pine);color:var(--card);font-size:10px;line-height:15px;font-weight:700;letter-spacing:.02em;box-shadow:0 0 0 2px var(--bar,var(--card))}
