@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.24.0";
+const VERSION = "1.25.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1252,14 +1252,18 @@ function clubSorted() {
   rs.forEach(r => (r.expanded = r === first));
   return rs;
 }
+const ICO_SEND = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M8 7l4-3.5L16 7"/><path d="M7 11H5v9.5h14V11h-2"/></svg>';
+const canEditRide = r => !!(S.club?.me?.admin || r.mine);
 function clubRideCard(r, full) {
   const disc = discTxt(r.disc);
+  const acts = `<span class="cr-ic">${canEditRide(r) ? `<button class="iconbtn" data-open="cs-edit-${esc(r.id)}" aria-label="Editar convocatoria">${ICO_EDIT}</button>` : ""}<button class="iconbtn" data-open="cs-msg-${esc(r.id)}" aria-label="Compartir convocatoria">${ICO_SEND}</button></span>`;
   const head = r.official
-    ? `<div class="cr-h">${SHIELD(20)}<b>Ruta oficial${disc ? " " + disc : ""}</b><span>Tikismikis</span></div>`
-    : `<div class="cr-h plain"><b>Convocatoria${disc ? " " + disc : ""}</b><span>${r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""}</span></div>`;
+    ? `<div class="cr-h">${SHIELD(20)}<b>Ruta oficial${disc ? " " + disc : ""}</b>${acts}</div>`
+    : `<div class="cr-h plain"><b>Convocatoria${disc ? " " + disc : ""}</b><span>${r.mine ? "la propones tú" : r.shared_by_name ? "la propone " + esc(r.shared_by_name) : ""}</span>${acts}</div>`;
   const lines = [r.ruta ? `Ruta: ${rutaHTML(r.ruta)}` : "", ...(r.lineas || []).map(esc)].filter(Boolean);
   const meta = [r.km ? dec(r.km, 0) + " km" : "", r.elev_m ? thou(r.elev_m) + " m" : "", r.tiempo ? esc(r.tiempo) : ""].filter(Boolean).join(" · ");
   return `<section class="card cride${r.official ? " off" : ""}">${head}<div class="cr-b">
+    ${r.titulo ? `<p class="cr-tit">${esc(r.titulo)}</p>` : ""}
     <div class="cr-when"><span class="cr-d">${ICO_GROUP}<span class="num">${clubDay(r.date, r.hora)}</span></span>${r.lugar ? `<span class="cr-l">${PIN}<span>${esc(r.lugar)}</span></span>` : ""}</div>
     ${lines.length ? `<ul class="cr-ul">${lines.map(l => `<li>${l}</li>`).join("")}</ul>` : ""}
     ${meta ? `<p class="muted small">${meta}</p>` : ""}
@@ -1483,6 +1487,73 @@ function convText(r, c) {
     .filter((x, i, a) => x !== "" || (i > 0 && a[i - 1] !== "")).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 const WA_IC = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>';
+// Mensaje editable: lo que se toca a mano se conserva aunque cambie otro dato (se rehacen solo las líneas que cambian).
+function mergeMsg(oldBase, msg, base) {
+  if (msg === oldBase) return base;
+  if (oldBase === base) return msg;
+  const o = oldBase.split("\n"), m = msg.split("\n"), n = base.split("\n");
+  if (o.length !== m.length) return null;
+  return n.map(l => { const i = o.indexOf(l); return i >= 0 && l ? m[i] : l; }).join("\n");
+}
+const msgBox = id => `<label class="cv-ml" for="${id}">${ICO_EDIT}<span>Mensaje</span></label><textarea class="cv-wa" id="${id}" spellcheck="false"></textarea>`;
+const growBox = b => { b.style.height = "auto"; b.style.height = b.scrollHeight + 2 + "px"; };
+// Texto de una convocatoria ya publicada en Club. Los apuntados salen numerados, para seguir la lista en WhatsApp.
+function rideText(r) {
+  const d = pd(r.date), ap = (r.lineas || []).find(l => /^(apuntados|asistentes)\s*:/i.test(l)), rest = (r.lineas || []).filter(l => l !== ap);
+  const who = ap ? ap.replace(/^[^:]+:/, "").split(/,|\s+y\s+/).map(x => x.trim().replace(/\.$/, "")).filter(Boolean) : [];
+  const n = Math.max(who.length + 1, 3), disc = r.disc === "mtb" ? " MTB" : r.disc === "road" ? " carretera" : "";
+  return [`*${r.titulo || (r.official ? "Ruta oficial" : "Convocatoria") + disc}*`, `${WDAY[d.getDay()]} ${d.getDate()}${r.hora ? " · " + hShow(r.hora) : ""}`, r.lugar ? "Salida: " + r.lugar : "", "",
+    r.ruta ? "Ruta: " + r.ruta : "", routeMeta(r), ...rest, "", "Asistentes:", ...Array.from({ length: n }, (_, i) => `${i + 1}. ${who[i] || ""}`.trim())]
+    .filter((x, i, a) => x !== "" || (i > 0 && a[i - 1] !== "")).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+// Compartir: el texto con la lista para el grupo, o un enlace que abre la convocatoria en Coach.
+const rideLink = r => new URL("./", location.href.split("#")[0]).href + "#cs-" + r.id;
+function rideLinkText(r) {
+  const d = pd(r.date), disc = r.disc === "mtb" ? " MTB" : r.disc === "road" ? " carretera" : "";
+  return [`*${r.titulo || (r.official ? "Ruta oficial" : "Convocatoria") + disc}*`, [`${WDAY[d.getDay()]} ${d.getDate()}`, r.hora ? hShow(r.hora) : "", r.lugar || ""].filter(Boolean).join(" · "), "", "Mira cómo te viene, según tu Coach 👇", rideLink(r)].join("\n");
+}
+function rideMsgView() {
+  const m = store.get("cmsg-mode", "grupo");
+  return `<div class="seg3 cs-seg" role="radiogroup" aria-label="Qué compartir">${[["grupo", "Para el grupo"], ["coach", "Enlace a Coach"]].map(([k, l]) => `<button type="button" class="${m === k ? "on" : ""}" data-mm="${k}" aria-pressed="${m === k}">${l}</button>`).join("")}</div>
+  <section class="card">${msgBox("rmsg")}</section>
+  <a class="btn primary block rwa" id="rmwa" target="_blank" rel="noopener">${WA_IC}Compartir por WhatsApp</a>
+  <button class="btn block" id="rmcopy" style="margin-top:8px">${m === "coach" ? "Copiar enlace" : "Copiar texto"}</button>`;
+}
+function wireRideMsg(r) {
+  const link = store.get("cmsg-mode", "grupo") === "coach", base = link ? rideLinkText(r) : rideText(r), k = (link ? "clnk-" : "cmsg-") + r.id, sv = store.get(k, null), b = $("#rmsg");
+  b.value = (sv && mergeMsg(sv.base, sv.msg, base)) || base;
+  const put = () => { growBox(b); $("#rmwa").href = "https://wa.me/?text=" + encodeURIComponent(b.value); };
+  b.oninput = () => { store.set(k, { base, msg: b.value }); put(); };
+  $("#rmcopy").onclick = async () => { try { await navigator.clipboard.writeText(link ? rideLink(r) : b.value); toast(link ? "Enlace copiado" : "Convocatoria copiada"); } catch { toast("No se pudo copiar."); } };
+  $("#scontent").querySelectorAll("[data-mm]").forEach(x => (x.onclick = () => { store.set("cmsg-mode", x.dataset.mm); $("#scontent").innerHTML = rideMsgView(); wireRideMsg(r); }));
+  put();
+}
+function rideForm(r) {
+  const v = k => esc(r[k] ?? "");
+  return `<form class="card rform" id="csform" autocomplete="off">
+    <label>Título<input name="titulo" maxlength="80" placeholder="${r.official ? "Ruta oficial" : "Convocatoria"}${r.disc === "mtb" ? " MTB" : r.disc === "road" ? " carretera" : ""}" value="${v("titulo")}"></label>
+    <div class="rgrid2 cv-g cv-eq"><label>Día<input type="date" name="date" required value="${v("date")}"></label><label>Hora<input type="time" name="hora" value="${esc(hhIn(r.hora))}"></label></div>
+    <label>Punto de encuentro<input name="lugar" value="${v("lugar")}"></label>
+    <label>Ruta<textarea name="ruta" rows="4">${v("ruta")}</textarea></label>
+    <div class="rgrid"><label>Km<input name="km" inputmode="decimal" value="${v("km")}"></label><label>Desnivel (m)<input name="elev_m" inputmode="numeric" value="${v("elev_m")}"></label><label>Tiempo<input name="tiempo" value="${v("tiempo")}"></label></div>
+    <label>Detalles<textarea name="lineas" rows="4" placeholder="Uno por línea">${esc((r.lineas || []).join("\n"))}</textarea></label>
+    <p class="ferr" id="cserr" role="alert" hidden></p>
+    <button class="btn primary block" type="submit" id="cssave">Guardar</button>
+  </form>`;
+}
+function wireRideForm(r) {
+  const f = $("#csform"), err = t => { $("#cserr").textContent = t; $("#cserr").hidden = !t; };
+  f.onsubmit = async e => {
+    e.preventDefault(); err("");
+    const b = Object.fromEntries(new FormData(f)); if (!b.date) return err("Pon el día.");
+    b.hora = hShow(b.hora); b.lineas = b.lineas.split("\n").map(x => x.trim()).filter(Boolean);
+    $("#cssave").disabled = true;
+    const res = await callFn("club_ride_edit", { ride_id: r.id, ...b }).catch(() => ({ ok: false }));
+    $("#cssave").disabled = false;
+    if (!res.ok) return err("No se pudo guardar. Inténtalo otra vez.");
+    await loadClub(true); toast("Convocatoria guardada"); sheetBack();
+  };
+}
 function convView(r) {
   const c = CL.conv.c, s0 = iso(nextSunday()), s1 = iso(nextSunday(1)), other = c.date !== s0 && c.date !== s1;
   const dl = k => { const d = pd(k); return `${WDAY[d.getDay()].slice(0, 3)} ${d.getDate()} ${MON[d.getMonth()]}`; };
@@ -1497,13 +1568,13 @@ function convView(r) {
   </form>
   <a class="btn primary block rwa" id="cwa" target="_blank" rel="noopener">${WA_IC}Compartir por WhatsApp</a>
   <button class="btn block" id="ccopy" style="margin-top:8px">Copiar texto</button>
-  <p class="eyebrow" style="margin:18px 4px 6px">Así se verá</p><div class="cv-wa" id="cprev"></div>`;
+  <section class="card" style="margin-top:14px">${msgBox("cprev")}</section>`;
 }
 function wireConv(r) {
   const c = CL.conv.c, f = $("#cform"), paint = () => {
-    const t = convText(r, c);
-    $("#cwa").href = "https://wa.me/?text=" + encodeURIComponent(t);
-    $("#cprev").innerHTML = esc(t).replace(/\*(.+?)\*/g, "<b>$1</b>");
+    const t = convText(r, c), C = CL.conv, b = $("#cprev");
+    C.msg = C.base == null ? t : mergeMsg(C.base, C.msg, t) ?? t; C.base = t;
+    b.value = C.msg; growBox(b); $("#cwa").href = "https://wa.me/?text=" + encodeURIComponent(C.msg);
   };
   const redo = () => { $("#scontent").innerHTML = convView(r); wireConv(r); };
   f.onsubmit = e => e.preventDefault();
@@ -1520,8 +1591,9 @@ function wireConv(r) {
     else store.set("conv-" + r.id, conv);
     return true;
   };
+  $("#cprev").oninput = e => { CL.conv.msg = e.target.value; growBox(e.target); $("#cwa").href = "https://wa.me/?text=" + encodeURIComponent(CL.conv.msg); };
   $("#cwa").onclick = e => { if (!ready()) e.preventDefault(); };
-  $("#ccopy").onclick = async () => { if (!ready()) return; try { await navigator.clipboard.writeText(convText(r, c)); toast("Convocatoria copiada"); } catch { toast("No se pudo copiar."); } };
+  $("#ccopy").onclick = async () => { if (!ready()) return; try { await navigator.clipboard.writeText(CL.conv.msg); toast("Convocatoria copiada"); } catch { toast("No se pudo copiar."); } };
   paint();
 }
 function routeView(r) {
@@ -1648,6 +1720,13 @@ function clubSheet(h, sc) {
     $("#st").textContent = "Pegar convocatoria"; $("#back-l").textContent = "Club";
     if (sc.dataset.id === h) return true;
     sc.dataset.id = h; sc.innerHTML = pasteView(); wirePaste(); return true;
+  }
+  if (h.startsWith("cs-edit-") || h.startsWith("cs-msg-")) {
+    const ed = h.startsWith("cs-edit-"), r = (S.club?.rides || []).find(x => x.id === h.slice(ed ? 8 : 7));
+    $("#st").textContent = ed ? "Editar convocatoria" : "Compartir"; $("#back-l").textContent = "Club";
+    if (!r) { sc.dataset.id = ""; sc.innerHTML = S.club ? `<div class="empty">Esta convocatoria ya no está en el club.</div>` : `<div class="empty">Cargando…</div>`; if (!S.club) loadClub(true); return true; }
+    if (sc.dataset.id === h && $(ed ? "#csform" : "#rmsg")) return true;
+    sc.dataset.id = h; sc.innerHTML = ed ? rideForm(r) : rideMsgView(); ed ? wireRideForm(r) : wireRideMsg(r); return true;
   }
   if (h.startsWith("cs-")) {
     const r = (S.club?.rides || []).find(x => x.id === h.slice(3));

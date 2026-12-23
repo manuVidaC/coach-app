@@ -890,4 +890,11 @@ button.clubc .mtxt{align-items:flex-start;text-align:left;flex:1;min-width:0;dis
 .cv-e{color:var(--pine);flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-10px}
 .cv-more[open] .cv-s{display:none}.cv-more[open] summary{justify-content:flex-end;min-height:0}.cv-more[open] .cv-e{display:none}
 .cv-in{display:flex;flex-direction:column;gap:10px}
-.cv-wa{background:var(--pine-soft);border-radius:4px 14px 14px 14px;padding:12px 14px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.rform textarea.cv-wa,textarea.cv-wa{background:var(--pine-soft);border:1px solid transparent;border-radius:4px 14px 14px 14px;padding:12px 14px;font-size:16px;line-height:1.45;min-height:200px;resize:none;overflow:hidden}
+.cv-ml{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.cv-ml svg{width:16px;height:16px;color:var(--pine)}
+.cv-eq{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cr-h .cr-ic{margin-left:auto;display:flex;margin-right:-10px}.cr-ic .iconbtn{color:inherit}
+.cr-tit{margin:0;font-size:18px;font-weight:600;line-height:1.3}
+.cr-h{padding-block:4px;min-height:48px}.cr-h span+.cr-ic{margin-left:0}
+.cs-seg{margin-bottom:12px}
+.cs-seg button{min-height:42px}
