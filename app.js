@@ -4,7 +4,7 @@ const SUPA_URL = "https://iglbakcgsahqmoepkoyc.supabase.co";
 const SUPA_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlnbGJha2Nnc2FocW1vZXBrb3ljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5Mjc0NzAsImV4cCI6MjExMDUwMzQ3MH0.XENiPTNHvEWkva0agvbGRHrbmGGKt40dEQ8ZTgNMWz4";
 const VAPID = "BJJQBXNoM0RiUnLaiZx4BxfKxSCGfNpkIIH_PTa-48WnvwrwTADD_mzZ1dJOuUkXvBCDKbndtNUaIZKFNEfvPDA";
 const FN = SUPA_URL + "/functions/v1/coach";
-const VERSION = "1.23.0";
+const VERSION = "1.24.0";
 
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "coach-auth" } });
 const $ = (s, e = document) => e.querySelector(s);
@@ -1463,32 +1463,80 @@ function routesView(disc) {
   ${S.club?.me?.admin ? `<button class="btn primary block" data-open="club-ruta-new-${disc}" style="margin-top:12px">Nueva ruta</button>` : ""}`;
 }
 // Texto para compartir, como en las convocatorias: zonas con « - » y el tramo clave entre asteriscos (WhatsApp lo pone en negrita).
-function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return d; }
-function routeText(r) {
-  const d = nextSunday();
-  const head = `*Ruta oficial ${r.disc === "mtb" ? "MTB" : "carretera"}*`;
-  const when = `Domingo ${d.getDate()}${r.hora ? " · " + r.hora : ""}`;
-  return [head, when, r.salida ? "Salida: " + r.salida : "", "", "Ruta: " + r.ruta, routeMeta(r), r.notas || "", r.alternativa ? "Alternativa: " + r.alternativa : "", "", "Asistentes:", "1.", "2.", "3."]
-    .filter((x, i, a) => x !== "" || (a[i - 1] !== "" && i > 0)).join("\n").replace(/\n{3,}/g, "\n\n");
+function nextSunday(n = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7) + 7 * n); return d; }
+const WDAY = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const hhIn = h => { const m = /^(\d{1,2})\D(\d{2})/.exec(h || ""); return m ? m[1].padStart(2, "0") + ":" + m[2] : ""; }; // para <input type="time">
+const hShow = h => String(h || "").replace(/^0(?=\d:)/, "");
+// Punto de encuentro habitual del club: el que más se repite en sus rutas (vale para cualquier club, sin configurarlo).
+function clubMeet() { const n = {}; (CL.routes || []).forEach(r => { const x = r.conv?.salida || r.salida; if (x) n[x] = (n[x] || 0) + 1; }); return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ""; }
+// La convocatoria parte de lo que se puso la última vez en esta ruta; si nunca se ha convocado, hora y ritmo de la última de su disciplina.
+const CONV_MORE = [["ritmo", "Ritmo", "Tranquilo, constante…"], ["reagrupar", "Reagrupamientos", "Dónde se espera"], ["avituallamiento", "Avituallamiento", "Dónde se para"], ["alternativa", "Alternativa", "Si llueve o hay montería"]];
+function convInit(r) {
+  const mine = S.club?.me?.admin ? null : store.get("conv-" + r.id, null), c = mine || r.conv || {};
+  const last = (CL.routes || []).filter(x => x.disc === r.disc && x.conv).sort((a, b) => String(b.conv.at || "").localeCompare(String(a.conv.at || "")))[0]?.conv || {};
+  return { date: iso(nextSunday()), salida: c.salida || r.salida || clubMeet(), hora: hhIn(c.hora || r.hora || last.hora), ritmo: c.ritmo ?? last.ritmo ?? "", reagrupar: c.reagrupar || "", avituallamiento: c.avituallamiento || "", alternativa: c.alternativa ?? r.alternativa ?? "" };
+}
+function convText(r, c) {
+  const d = pd(c.date), t = k => String(c[k] || "").trim();
+  return [`*Ruta ${d.getDay() ? "" : "oficial "}${r.disc === "mtb" ? "MTB" : "carretera"}*`, `${WDAY[d.getDay()]} ${d.getDate()}${c.hora ? " · " + hShow(c.hora) : ""}`, t("salida") ? "Salida: " + t("salida") : "", "",
+    "Ruta: " + r.ruta, routeMeta(r), t("ritmo") ? "Ritmo: " + t("ritmo") : "", t("reagrupar") ? "Reagrupamos: " + t("reagrupar") : "", t("avituallamiento") ? "Avituallamiento: " + t("avituallamiento") : "", r.notas || "", t("alternativa") ? "Alternativa: " + t("alternativa") : "", "", "Asistentes:", "1.", "2.", "3."]
+    .filter((x, i, a) => x !== "" || (i > 0 && a[i - 1] !== "")).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+const WA_IC = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>';
+function convView(r) {
+  const c = CL.conv.c, s0 = iso(nextSunday()), s1 = iso(nextSunday(1)), other = c.date !== s0 && c.date !== s1;
+  const dl = k => { const d = pd(k); return `${WDAY[d.getDay()].slice(0, 3)} ${d.getDate()} ${MON[d.getMonth()]}`; };
+  const more = CONV_MORE.filter(([k]) => String(c[k] || "").trim());
+  return `<form class="card rform" id="cform" autocomplete="off">
+    <div><p class="cv-r">${rutaHTML(r.ruta)}</p><p class="muted small" style="margin:2px 0 0">${routeMeta(r)}</p></div>
+    <div class="cv-f"><span class="cv-l">Día</span><div class="cv-days">${[s0, s1].map(k => `<button type="button" class="cv-d ${c.date === k ? "on" : ""}" data-cday="${k}" aria-pressed="${c.date === k}">${dl(k)}</button>`).join("")}<span class="cv-d ${other ? "on" : ""}">${other ? dl(c.date) : "Otro día"}<input type="date" id="cdate" aria-label="Otro día" min="${iso(new Date())}" value="${other ? c.date : ""}"></span></div></div>
+    <div class="rgrid2 cv-g"><label>Punto de encuentro<input name="salida" value="${esc(c.salida)}"></label><label>Hora<input type="time" name="hora" value="${esc(c.hora)}"></label></div>
+    <details class="cv-more" ${CL.conv.open ? "open" : ""}><summary><span class="cv-s">${more.length ? more.map(([k, l]) => `<span><b>${l}</b> ${esc(c[k])}</span>`).join("") : `<span><b>Ritmo, reagrupamientos, alternativa…</b></span>`}</span><span class="cv-e">${ICO_EDIT}</span></summary>
+      <div class="cv-in">${CONV_MORE.map(([k, l, ph]) => `<label>${l}<input name="${k}" placeholder="${ph}" value="${esc(c[k])}"></label>`).join("")}</div></details>
+    <p class="ferr" id="cerr" role="alert" hidden></p>
+  </form>
+  <a class="btn primary block rwa" id="cwa" target="_blank" rel="noopener">${WA_IC}Compartir por WhatsApp</a>
+  <button class="btn block" id="ccopy" style="margin-top:8px">Copiar texto</button>
+  <p class="eyebrow" style="margin:18px 4px 6px">Así se verá</p><div class="cv-wa" id="cprev"></div>`;
+}
+function wireConv(r) {
+  const c = CL.conv.c, f = $("#cform"), paint = () => {
+    const t = convText(r, c);
+    $("#cwa").href = "https://wa.me/?text=" + encodeURIComponent(t);
+    $("#cprev").innerHTML = esc(t).replace(/\*(.+?)\*/g, "<b>$1</b>");
+  };
+  const redo = () => { $("#scontent").innerHTML = convView(r); wireConv(r); };
+  f.onsubmit = e => e.preventDefault();
+  f.oninput = e => { if (e.target.name) { c[e.target.name] = e.target.value; $("#cerr").hidden = true; paint(); } };
+  f.querySelector("details").ontoggle = e => (CL.conv.open = e.target.open);
+  f.querySelectorAll("[data-cday]").forEach(b => (b.onclick = () => { c.date = b.dataset.cday; redo(); }));
+  $("#cdate").onclick = e => { try { e.target.showPicker(); } catch {} };
+  $("#cdate").onchange = e => { if (e.target.value) { c.date = e.target.value; redo(); } };
+  // Sin hora no se comparte. Lo escrito se guarda para la próxima vez (administradores: para el club; el resto: en su móvil).
+  const ready = () => {
+    if (!c.hora) { $("#cerr").textContent = "Pon la hora."; $("#cerr").hidden = false; f.elements.hora.focus(); return false; }
+    const conv = { salida: c.salida, hora: c.hora, ritmo: c.ritmo, reagrupar: c.reagrupar, avituallamiento: c.avituallamiento, alternativa: c.alternativa, at: new Date().toISOString() };
+    if (S.club?.me?.admin) { r.conv = conv; callFn("club_route_conv", { id: r.id, conv }).then(res => { if (!res.ok) toast("No se guardó para la próxima vez."); }).catch(() => {}); }
+    else store.set("conv-" + r.id, conv);
+    return true;
+  };
+  $("#cwa").onclick = e => { if (!ready()) e.preventDefault(); };
+  $("#ccopy").onclick = async () => { if (!ready()) return; try { await navigator.clipboard.writeText(convText(r, c)); toast("Convocatoria copiada"); } catch { toast("No se pudo copiar."); } };
+  paint();
 }
 function routeView(r) {
   return `<section class="card rview">
     <span class="rdisc">${r.disc === "mtb" ? ICO_MTB : ICO_ROAD}${r.disc === "mtb" ? "MTB" : "Carretera"}</span>
     <p class="rzonas">${rutaHTML(r.ruta)}</p>
-    ${r.salida || r.hora ? `<p class="rwhere">${PIN}<span>${[r.salida ? esc(r.salida) : "", r.hora ? esc(r.hora) : ""].filter(Boolean).join(" · ")}</span></p>` : ""}
     ${routeMeta(r) ? `<p class="muted">${routeMeta(r)}</p>` : ""}
     ${r.track ? `<div class="cmap"><div class="segm"></div></div>` : `<span class="notrack">Sin track</span>`}
     ${r.notas ? `<div class="rfield"><p class="eyebrow">Notas</p><p>${esc(r.notas)}</p></div>` : ""}
-    ${r.alternativa ? `<div class="rfield"><p class="eyebrow">Alternativa</p><p>${esc(r.alternativa)}</p></div>` : ""}
   </section>
-  <a class="btn primary block rwa" href="https://wa.me/?text=${encodeURIComponent(routeText(r))}" target="_blank" rel="noopener"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>Compartir por WhatsApp</a>
-  <button class="btn block" id="rcopytxt" style="margin-top:8px">Copiar texto</button>
-  <p class="muted small" style="margin:8px 4px 0">Se comparte como una convocatoria para el próximo domingo, con la lista de asistentes para apuntarse.</p>`;
+  <button class="btn primary block" data-open="club-conv-${esc(r.id)}" style="margin-top:12px">${WA_IC}Crear convocatoria</button>`;
 }
 function wireRouteView(r) {
   if (S.club?.me?.admin) { $("#sact").innerHTML = `<button class="iconbtn" id="redit" aria-label="Editar ruta">${ICO_EDIT}</button>`; $("#redit").onclick = () => openSheet("club-ruta-edit-" + r.id); }
   if (r.track) drawTrack($("#scontent .rview .cmap"), r.track);
-  $("#rcopytxt").onclick = async () => { try { await navigator.clipboard.writeText(routeText(r)); toast("Ruta copiada"); } catch { toast("No se pudo copiar."); } };
 }
 function routeForm(r, disc) {
   const v = k => esc(r?.[k] ?? "");
@@ -1496,10 +1544,8 @@ function routeForm(r, disc) {
   return `<form class="card rform" id="rform" autocomplete="off">
     <fieldset class="rdiscs"><legend>Disciplina</legend>${[["mtb", "MTB", ICO_MTB], ["road", "Carretera", ICO_ROAD]].map(([k, l, ic]) => `<label class="rchip"><input type="radio" name="disc" value="${k}" ${d === k ? "checked" : ""}>${ic}${l}</label>`).join("")}</fieldset>
     <label>Zonas de paso<textarea name="ruta" rows="3" required placeholder="Córdoba - Guadalmellato - *Adamuz* - Pedro Abad - Córdoba">${v("ruta")}</textarea><span class="muted small">Separadas por « - », como en las convocatorias. El tramo clave, entre asteriscos.</span></label>
-    <div class="rgrid2"><label>Punto de encuentro<input name="salida" placeholder="Mercadona" value="${v("salida")}"></label><label>Hora<input name="hora" placeholder="8:30" inputmode="numeric" value="${v("hora")}"></label></div>
     <div class="rgrid"><label>Km<input name="km" inputmode="decimal" value="${v("km")}"></label><label>Desnivel (m)<input name="elev_m" inputmode="numeric" value="${v("elev_m")}"></label><label>Tiempo<input name="tiempo" placeholder="3 h" value="${v("tiempo")}"></label></div>
-    <label>Notas<textarea name="notas" rows="2" placeholder="Avituallamiento, firme, dónde se reagrupa…">${v("notas")}</textarea></label>
-    <label>Alternativa<textarea name="alternativa" rows="2" placeholder="Si llueve o hay montería…">${v("alternativa")}</textarea></label>
+    <label>Notas<textarea name="notas" rows="2" placeholder="Firme, tramo libre, variantes…">${v("notas")}</textarea></label>
     ${r ? `<div class="rtrack"><p class="eyebrow">Track</p>${r.track ? `<div class="cmap"><div class="segm"></div></div>` : `<p class="muted small">Aún no tiene track.</p>`}
       <div class="cr-btns"><label class="btn" style="margin:0">Subir GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml" hidden></label><button type="button" class="btn" id="rcopy">Copiar de otra salida</button></div>
       <p class="muted small">Del track se quitan el primer y el último kilómetro y medio.</p><div id="rpick"></div></div>` : `<p class="muted small">Guarda la ruta y después añádele el track.</p>`}
@@ -1616,6 +1662,15 @@ function clubSheet(h, sc) {
     sc.innerHTML = routesView(disc);
     sc.querySelectorAll("[data-rtab]").forEach(b => (b.onclick = () => { store.set("club-rtab", b.dataset.rtab); renderSheet(); }));
     return true;
+  }
+  if (h.startsWith("club-conv-")) {
+    const id = h.slice(10); $("#st").textContent = "Convocatoria"; $("#back-l").textContent = "Ruta";
+    if (!CL.routes) { sc.innerHTML = `<div class="empty">Cargando…</div>`; loadRoutes().then(() => location.hash === "#" + h && renderSheet()); return true; }
+    const r = CL.routes.find(x => x.id === id);
+    if (!r) { sc.innerHTML = `<div class="empty">Esta ruta ya no está.</div>`; return true; }
+    if (sc.dataset.id === h && document.activeElement?.closest?.("#cform")) return true;
+    if (sc.dataset.id !== h || CL.conv?.id !== id) CL.conv = { id, c: convInit(r), open: false };
+    sc.dataset.id = h; sc.innerHTML = convView(r); wireConv(r); return true;
   }
   if (h.startsWith("club-ruta-")) {
     const id = h.slice(10), isNew = id.startsWith("new-"), isEdit = id.startsWith("edit-"), rid = isEdit ? id.slice(5) : id, disc = isNew ? id.slice(4) : null;
@@ -2618,7 +2673,7 @@ function viewOfHash(h) {
   if (h.startsWith("r-")) return "salida"; if (h.startsWith("c-")) return "chat_salida"; if (h.startsWith("m-")) return "miembro_grupeta";
   if (h.startsWith("wo-")) return "entreno"; if (h.startsWith("f-")) return "fuerza"; if (h.startsWith("o-") || h.startsWith("otra-")) return "otra"; if (h.startsWith("b-")) return "bloqueada";
   if (h === "coach") return "chat_coach";
-  if (h === "club-pegar") return "club_pegar"; if (h.startsWith("cs-")) return "salida_club"; if (h.startsWith("club-ruta-")) return "club_ruta"; if (h === "club-rutas") return "club_rutas"; if (h === "club-socios") return "club_socios";
+  if (h === "club-pegar") return "club_pegar"; if (h.startsWith("cs-")) return "salida_club"; if (h.startsWith("club-conv-")) return "club_conv"; if (h.startsWith("club-ruta-")) return "club_ruta"; if (h === "club-rutas") return "club_rutas"; if (h === "club-socios") return "club_socios";
   return /^[a-z_]{1,30}$/.test(h) ? h : null;
 }
 async function doInvite() {
